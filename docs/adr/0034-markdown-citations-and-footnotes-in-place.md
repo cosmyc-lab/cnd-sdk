@@ -30,14 +30,21 @@ not link to the bibliography the conversion writes.
 
 Spec §5 defines `text_span` as the position of the edge's marker. For a
 footnote, the marker is the printed mark. For a citation, it is the printed
-citation text ("Smith et al.", "[3]").
+citation text ("Smith et al.", "[3]"). Not every producer records the mark,
+though: a hand-written CND may put a footnote's span over the words the
+note is about ("the note").
 
 ## Decision
 
 1. **Footnotes in place.** A `footnotes` edge with a usable `text_span`
-   whose label resolves to a footnote replaces the text its span covers
-   with `[^label]`. The covered text is the printed mark, which a GFM
-   reader renders again from the reference. The label goes through
+   whose label resolves to a footnote is written `[^label]` at its span.
+   When the covered text is the printed mark, `[^label]` replaces it, and
+   a GFM reader numbers it again. The covered text counts as the printed
+   mark when it equals the footnote's label, or when it holds no letter
+   and is made only of digits and other numbers (`1`, `¹`), punctuation and
+   symbols (`*`, `†`, `(1)`), and superscript characters (`ᵃ`). Any other
+   covered text is words: they stay, and `[^label]` follows them right
+   after the span, so no word is lost. The label goes through
    `markdown_label`, as the definition's label does, so a label outside
    the GFM label set (`1~2` from a restarted counter) still resolves.
    The definitions stay where they were, in the footnotes section.
@@ -48,16 +55,16 @@ citation text ("Smith et al.", "[3]").
    `<a id="anchor"></a>`, where the anchor is `markdown_anchor(label)`.
    Labels are unique across nodes and pool entries (spec §2), and
    `markdown_anchor` is injective, so an entry's anchor never meets a
-   node's. A silent citation (`form: "none"`) writes nothing, so it does
-   not anchor its entry. Every anchor is linked to, and every link lands.
-3. **One citation notation.** A citation that cannot be placed (no span,
-   inside an atom, losing to an overlapping edge) is written on the marker
-   line in the notation the references use: `[label](#anchor)`, or
-   `[label, supplement](#anchor)` when it has a supplement. Without an
-   anchor (a text-only conversion, an unresolved label) it is `[label]`.
-   The pandoc notation is gone. `CiteRef.form` now only decides whether a
-   citation is silent. A citation in place keeps its printed words, so its
-   form shows there.
+   node's. Only an entry that a citation links to in place gets an anchor,
+   so every anchor is linked to, and every link lands.
+3. **Two citation forms.** In place, a citation is the link of decision 2
+   over its printed words, whatever its `form`. A citation that cannot be
+   placed (no span, inside an atom, losing to an overlapping edge, a
+   text-only conversion, an unresolved label) keeps the marker it had
+   before, pandoc's `[@label]` (`[@label, supplement]`), or `@label` for
+   the prose, author and year forms, on the marker line. A pandoc
+   pipeline that read those markers keeps reading them. A silent citation
+   (`form: "none"`) writes nothing.
 4. **The same inline rules.** Both families go through the inline layer
    used for links and references. Edges never nest: of two overlapping
    edges, the outer or first one wins, and the other goes to the marker
@@ -87,13 +94,15 @@ This decision replaces ADR 0032 decision 5.
 - The default Markdown conversion changes for every document with a
   footnote or a citation that has a span. HTML and plain output do not
   change.
-- When a footnote span covers words rather than a printed mark, those
-  words are replaced. That follows the spec's meaning of the span, and it
-  shows a producer that records the wrong span. The SDK's hand-written
-  fixtures are such a case. Their goldens lose "the note" and "nominales".
+- When a footnote span covers words rather than a printed mark, the words
+  stay and the reference follows them. The SDK's hand-written fixtures are
+  such a case ("the note[^fn-detail]", "nominales[^fn-unit]"). A mark made
+  of letters other than the label ("a" for a footnote labelled `fn-1`) is
+  read as words, so its letters stay beside the reference.
 - A citation's span that is off by a few characters becomes a visibly
   misplaced link (`[la struct](#…)ure`). It used to be invisible on the
   marker line. Fixing the span is the producer's job.
-- A consumer that parsed the pandoc citations in the Markdown output
-  loses them. This is an SDK minor release (semver-zero). The CND format,
-  schema and hashes do not change.
+- A consumer that parsed the pandoc citations in the Markdown output now
+  finds them only for citations that could not be placed; a placed one is
+  a link to its entry. This is an SDK minor release (semver-zero). The
+  CND format, schema and hashes do not change.

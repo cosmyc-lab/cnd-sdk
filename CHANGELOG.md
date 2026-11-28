@@ -42,18 +42,19 @@ a citation that has a span.
   `[label](#anchor)`. A text-only conversion writes no anchor and keeps
   every reference as `[label]` on the marker line.
 - **Markdown output writes footnotes and citations where their marks are**
-  (docs/adr/0034): a footnote edge with a usable span replaces the printed
-  mark it covers with `[^label]` (the label encoded by `markdown_label`, as
-  its definition's is), so "Second item.1" becomes `Second item.[^1]`
-  instead of keeping the "1" and adding `[^1]` after the block. A citation
-  with a usable span links its words to its bibliography entry,
-  `[Smith et al.](#smith2024)`, and the entry opens with
-  `<a id="smith2024"></a>`. The marker line keeps only the edges that cannot
-  be placed. A citation there is written like a reference,
-  `[label](#anchor)` (`[label, supplement](#anchor)` with a supplement,
-  `[label]` without an anchor), instead of pandoc's `[@label]` and
-  `@label`. A text-only conversion writes footnotes in place and every
-  citation as `[label]`.
+  (docs/adr/0034). A footnote edge with a usable span is written `[^label]`
+  at its span (the label encoded by `markdown_label`, as its definition's
+  is). When the span covers the printed mark (the label itself, or digits,
+  punctuation, symbols and superscript characters with no letter), the
+  reference replaces it: "Second item.1" becomes `Second item.[^1]`
+  instead of keeping the "1" and adding `[^1]` after the block. Over words,
+  the words stay and the reference follows them (`the note[^fn]`). A
+  citation with a usable span links its printed words to its bibliography
+  entry, `[Smith et al.](#smith2024)`, and that entry opens with
+  `<a id="smith2024"></a>`. A citation that cannot be placed keeps its
+  pandoc marker (`[@label]`, `@label`) on the marker line, unchanged. A
+  text-only conversion writes footnotes in place and keeps every citation
+  in pandoc notation.
 - `cnd.core.render.recording_written_links` also records the `refs` edges a
   renderer writes inline as links to anchors, and the citations and
   footnotes it writes in place.
