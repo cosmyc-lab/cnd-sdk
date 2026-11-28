@@ -296,3 +296,18 @@ def test_each_marker_is_written_exactly_once() -> None:
     assert _footnote_refs(md) == ["a"]
     assert sorted(href for _, href in _links(md)) == ["#sec", "#smith"]
     _assert_every_link_lands(md)
+
+
+def test_a_mark_after_an_exclamation_mark_stays_a_footnote() -> None:
+    text = rt("It rose!1", footnotes=[FootnoteRef(label="a", text_span=[8, 9])])
+    md = _convert(_cnd([para(text)], footnotes=[_note("a")]))
+    assert "It rose\\![^a]" in md
+    assert _footnote_refs(md) == ["a"]
+
+
+def test_a_mark_in_a_heading_is_written_in_place() -> None:
+    heading = HeadingNode(type="heading", id=uuid4(), level=2, heading_path=["Method"],
+                          text=rt("Method1", footnotes=[FootnoteRef(label="a", text_span=[6, 7])]))
+    md = _convert(_cnd([heading], footnotes=[_note("a")]))
+    assert "## Method[^a]\n" in md
+    assert _footnote_refs(md) == ["a"]
