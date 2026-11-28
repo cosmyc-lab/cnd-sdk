@@ -240,7 +240,9 @@ def test_a_paragraph_target_takes_its_anchor_inline() -> None:
     assert _body(md).startswith('<a id="claim"></a>Claim.')
 
 
-def test_footnotes_citations_and_links_are_unchanged() -> None:
+def test_span_less_footnotes_and_citations_stay_on_the_marker_line() -> None:
+    """Without a span a footnote or a citation keeps its marker
+    (docs/adr/0033); a citation naming no entry is a bracketed label."""
     text = rt(
         "words and more",
         cites=[CiteRef(label="knuth")],
@@ -249,7 +251,7 @@ def test_footnotes_citations_and_links_are_unchanged() -> None:
     )
     cnd = _cnd([para(text)], [Footnote(id=uuid4(), label="fn", children=[para("n")])])
     assert _body(_convert(cnd)) == (
-        "[words](https://e.com/) and more\n[@knuth] [^fn]\n\n## Footnotes\n\n[^fn]: n"
+        "[words](https://e.com/) and more\n[knuth] [^fn]\n\n## Footnotes\n\n[^fn]: n"
     )
 
 

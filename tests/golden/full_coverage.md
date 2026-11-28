@@ -18,8 +18,8 @@ built_at: "2026-07-15T08:30:00+00:00"
 
 # 1 Vue d'ensemble
 
-Les mesures nominales sont récapitulées dans la [table des mesures](#tab-mesures) ; la structure atomique est illustrée plus bas.
-[@durand2025, p. 42] [^fn-unit] @durand2025 [fig-atom](#fig-atom)
+Les [mesures](#durand2025) [^fn-unit] sont récapitulées dans la [table des mesures](#tab-mesures) ; [la struct](#durand2025)ure atomique est illustrée plus bas.
+[fig-atom](#fig-atom)
 
 1. Étalonner les capteurs
    1. Vérifier le zéro
@@ -111,8 +111,8 @@ Relevés bruts
 
 # 2 Références
 
-[Grille brut](#grid-layout)e en [annexe](https://example.org/appendix/grid-raw). Les travaux antérieurs couvrent la méthode, l'auteur, l'année et une citation muette.
-[^fn-proto] [@nguyen2023] @durand2025 @nguyen2023
+[Grille brut](#grid-layout)e en [annexe](https://example.org/appendix/grid-raw). [Les travaux antéri](#nguyen2023)eurs couvrent la[ méthode,](#durand2025) l['auteur,](#nguyen2023) l'année et une citation muette.
+[^fn-proto]
 
 ## Footnotes
 
@@ -121,5 +121,5 @@ Relevés bruts
 
 ## Bibliography
 
-- **durand2025** — Durand, M., & Petit, C. (2025). Étalonnage automatique des chaînes de mesure. Revue de Métrologie Appliquée, 8(2), 101–118.
-- **nguyen2023** — Nguyen, T. (2023). Field bus diagnostics in practice. Munich: Feldbus Verlag.
+- <a id="durand2025"></a>**durand2025** — Durand, M., & Petit, C. (2025). Étalonnage automatique des chaînes de mesure. Revue de Métrologie Appliquée, 8(2), 101–118.
+- <a id="nguyen2023"></a>**nguyen2023** — Nguyen, T. (2023). Field bus diagnostics in practice. Munich: Feldbus Verlag.

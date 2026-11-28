@@ -24,7 +24,7 @@ from cnd.core.render import (
     providing_ref_targets,
     recording_written_links,
 )
-from cnd.core.text import LinkRef, NodeRef, RichText
+from cnd.core.text import CiteRef, Edge, FootnoteRef, LinkRef, NodeRef, RichText
 from cnd.core.urls import allowed_link_schemes, is_safe_url
 
 from cnd.converters.base import (
@@ -242,18 +242,29 @@ class MarkdownConverter(CndConverter):
         # targets are this conversion's too, handed to the renderer for its
         # duration without changing it. A text-only output has no HTML, so
         # no anchor for a reference to link to.
+        # The same goes for a citation and its bibliography entry; a
+        # footnote reference needs no HTML, only its definition.
         text_only = getattr(self.renderer, "text_only", False)
         targets = frozenset() if text_only else _ref_targets(cnd)
-        with recording_written_links(), providing_ref_targets(targets):
-            return self._convert(cnd, targets)
+        citations = frozenset() if text_only else _cite_targets(cnd)
+        notes = _footnote_targets(cnd)
+        with recording_written_links(), providing_ref_targets(
+            targets, citations=citations, footnotes=notes
+        ):
+            return self._convert(cnd, targets, citations)
 
-    def _convert(self, cnd: Cnd, targets: frozenset[str] = frozenset()) -> ConversionResult:
+    def _convert(
+        self,
+        cnd: Cnd,
+        targets: frozenset[str] = frozenset(),
+        citations: frozenset[str] = frozenset(),
+    ) -> ConversionResult:
         warnings: list[str] = []
         sections = [
             self._front_matter(cnd),
-            self._body(cnd, warnings, targets),
-            self._footnotes_section(cnd, warnings, targets),
-            self._bibliography_section(cnd, warnings),
+            self._body(cnd, warnings, targets, citations),
+            self._footnotes_section(cnd, warnings, targets, citations),
+            self._bibliography_section(cnd, warnings, citations),
         ]
         text = "\n\n".join(section for section in sections if section)
         return ConversionResult(text=text + "\n", warnings=tuple(warnings))
@@ -292,12 +303,25 @@ class MarkdownConverter(CndConverter):
 
     # -- body -----------------------------------------------------------
 
-    def _body(self, cnd: Cnd, warnings: list[str], targets: frozenset[str] = frozenset()) -> str:
-        blocks = [self._block(cnd, visit.node, warnings, targets) for visit in iter_body(cnd)]
+    def _body(
+        self,
+        cnd: Cnd,
+        warnings: list[str],
+        targets: frozenset[str] = frozenset(),
+        citations: frozenset[str] = frozenset(),
+    ) -> str:
+        blocks = [
+            self._block(cnd, visit.node, warnings, targets, citations) for visit in iter_body(cnd)
+        ]
         return "\n\n".join(block for block in blocks if block)
 
     def _block(
-        self, cnd: Cnd, node: CndNode, warnings: list[str], targets: frozenset[str] = frozenset()
+        self,
+        cnd: Cnd,
+        node: CndNode,
+        warnings: list[str],
+        targets: frozenset[str] = frozenset(),
+        citations: frozenset[str] = frozenset(),
     ) -> str:
         """One block, the anchors of the reference targets it renders, and,
         on its own line under it, its markers."""
@@ -309,7 +333,7 @@ class MarkdownConverter(CndConverter):
         )
         if anchors:
             rendered = _with_anchors(node, rendered, anchors)
-        markers = self._marker_line(cnd, node, warnings, written, targets)
+        markers = self._marker_line(cnd, node, warnings, written, targets, citations)
         if markers and rendered:
             # Only a paragraph or a heading takes its markers on the next
             # line. Under any other block (list, table, quote, admonition,
@@ -324,21 +348,22 @@ class MarkdownConverter(CndConverter):
         cnd: Cnd,
         node: CndNode,
         warnings: list[str],
-        written: list[LinkRef | NodeRef],
+        written: list[Edge],
         targets: frozenset[str] = frozenset(),
+        citations: frozenset[str] = frozenset(),
     ) -> str:
-        """The markers of the block the renderer has just rendered. A link
-        or a reference the renderer noted as written inline (``written``,
-        from ``cnd.core.render.recording_written_links``) is left out, once
-        per time it was written; every other one is here."""
+        """The markers of the block the renderer has just rendered. An edge
+        the renderer noted as written in place (``written``, from
+        ``cnd.core.render.recording_written_links``) is left out, once per
+        time it was written; every other one is here."""
         pending = Counter(id(link) for link in written)
         schemes = getattr(self.renderer, "link_schemes", frozenset())
         rendered: list[str] = []
         for marker in resolve_markers(cnd, node, warnings):
-            if marker.family in ("links", "refs") and pending[id(marker.link)] > 0:
+            if pending[id(marker.link)] > 0:
                 pending[id(marker.link)] -= 1
                 continue
-            rendered.append(self._marker(marker, schemes, targets))
+            rendered.append(self._marker(marker, schemes, targets, citations))
         return " ".join(part for part in rendered if part)
 
     @staticmethod
@@ -346,6 +371,7 @@ class MarkdownConverter(CndConverter):
         marker: ResolvedMarker,
         schemes: frozenset[str] = frozenset(),
         targets: frozenset[str] = frozenset(),
+        citations: frozenset[str] = frozenset(),
     ) -> str:
         if marker.family == "refs":
             if marker.label in targets:
@@ -361,48 +387,61 @@ class MarkdownConverter(CndConverter):
             if not is_safe_url(href, schemes):
                 return escape_block(text)
             return f"[{escape_inline(text)}]({escape_destination(href)})"
-        form = getattr(marker.link, "form", None)
-        supplement = getattr(marker.link, "supplement", None)
-        if supplement:
-            supplement = escape_inline(_single_line(supplement))
-        if form == "none":
+        # A citation: a silent one writes nothing; any other is its label
+        # and its supplement, linked to the entry's anchor when it has one,
+        # as a reference is.
+        if getattr(marker.link, "form", None) == "none":
             return ""
-        if form in ("prose", "author", "year"):
-            base = f"@{_label_text(marker.label)}"
-            return f"{base} [{supplement}]" if supplement else base
-        inner = f"@{_label_text(marker.label)}"
-        if supplement:
-            inner = f"{inner}, {supplement}"
-        return f"[{inner}]"
+        supplement = getattr(marker.link, "supplement", None)
+        tail = f", {escape_inline(_single_line(supplement))}" if supplement else ""
+        if marker.label in citations:
+            text = escape_inline(_single_line(marker.label))
+            return f"[{text}{tail}](#{markdown_anchor(marker.label)})"
+        return f"[{_label_text(marker.label)}{tail}]"
 
     # -- pools ----------------------------------------------------------
 
     def _footnotes_section(
-        self, cnd: Cnd, warnings: list[str], targets: frozenset[str] = frozenset()
+        self,
+        cnd: Cnd,
+        warnings: list[str],
+        targets: frozenset[str] = frozenset(),
+        citations: frozenset[str] = frozenset(),
     ) -> str:
         if not cnd.footnotes:
             return ""
         lines = [f"## {self.footnotes_title}", ""]
         lines.extend(
-            self._footnote_definition(cnd, note, warnings, targets) for note in cnd.footnotes
+            self._footnote_definition(cnd, note, warnings, targets, citations)
+            for note in cnd.footnotes
         )
         return "\n".join(lines)
 
     def _footnote_definition(
-        self, cnd: Cnd, note: Footnote, warnings: list[str], targets: frozenset[str] = frozenset()
+        self,
+        cnd: Cnd,
+        note: Footnote,
+        warnings: list[str],
+        targets: frozenset[str] = frozenset(),
+        citations: frozenset[str] = frozenset(),
     ) -> str:
         """``[^label]: first block``; every further line is indented four
         spaces, so several blocks stay inside the one footnote. The label
         goes through ``markdown_label``, as the marker's does."""
         blocks = [
-            self._block(cnd, child, warnings, targets) for child in expand_headings(note.children)
+            self._block(cnd, child, warnings, targets, citations)
+            for child in expand_headings(note.children)
         ]
         body = "\n\n".join(block for block in blocks if block)
         lines = body.split("\n")
         rest = [f"    {line}" if line else "" for line in lines[1:]]
         return "\n".join([f"[^{markdown_label(note.label)}]: {lines[0]}".rstrip(), *rest])
 
-    def _bibliography_section(self, cnd: Cnd, warnings: list[str]) -> str:
+    def _bibliography_section(
+        self, cnd: Cnd, warnings: list[str], citations: frozenset[str] = frozenset()
+    ) -> str:
+        """One item per entry; an entry a citation links to opens with its
+        anchor (once, on the entry ``Cnd.resolve`` returns for the label)."""
         if not cnd.bibliography:
             return ""
         lines = [f"## {self.bibliography_title}", ""]
@@ -410,7 +449,15 @@ class MarkdownConverter(CndConverter):
             reference, warning = format_bib_entry(entry)
             if warning:
                 warnings.append(warning)
-            lines.append(f"- **{_label_text(entry.label)}** — {self.renderer.render_text(reference)}")
+            anchor = (
+                f'<a id="{markdown_anchor(entry.label)}"></a>'
+                if entry.label in citations and cnd.resolve(entry.label) is entry
+                else ""
+            )
+            lines.append(
+                f"- {anchor}**{_label_text(entry.label)}** — "
+                f"{self.renderer.render_text(reference)}"
+            )
         return "\n".join(lines)
 
 
@@ -430,6 +477,31 @@ def _ref_targets(cnd: Cnd) -> frozenset[str]:
         if (target := cnd.resolve(label)) is not None
         and not isinstance(target, (BibEntry, Footnote))
     )
+
+
+def _cite_targets(cnd: Cnd) -> frozenset[str]:
+    """The labels a ``cites`` edge that writes something (not a silent
+    citation) names and that resolve to a bibliography entry: the entries
+    that get an anchor, and the only ones a citation links to."""
+    named = {
+        edge.label
+        for visit in cnd.iter_all()
+        for edge in edges_of(visit.node)
+        if isinstance(edge, CiteRef) and edge.form != "none"
+    }
+    return frozenset(label for label in named if isinstance(cnd.resolve(label), BibEntry))
+
+
+def _footnote_targets(cnd: Cnd) -> frozenset[str]:
+    """The labels a ``footnotes`` edge names that resolve to a footnote: the
+    references that can be written in place, since a definition follows."""
+    named = {
+        edge.label
+        for visit in cnd.iter_all()
+        for edge in edges_of(visit.node)
+        if isinstance(edge, FootnoteRef)
+    }
+    return frozenset(label for label in named if isinstance(cnd.resolve(label), Footnote))
 
 
 def _target_labels(cnd: Cnd, node: CndNode, targets: frozenset[str]) -> list[str]:

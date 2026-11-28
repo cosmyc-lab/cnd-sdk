@@ -2,10 +2,20 @@
 (docs/adr/0033): a citation links to an anchor on its bibliography entry,
 a footnote's printed mark becomes ``[^label]``."""
 
+import re
+from datetime import datetime, timezone
+from uuid import uuid4
+
+from markdown_it import MarkdownIt
+from mdit_py_plugins.footnote import footnote_plugin
+
+from factories import item, para, rt
+
+from cnd.converters import MarkdownConverter
+from cnd.core.cnd import BibEntry, Cnd, DocMetadata, Footnote
+from cnd.core.nodes import HeadingNode, ListNode
 from cnd.core.render import MarkdownRenderer, providing_ref_targets, recording_written_links
 from cnd.core.text import CiteRef, FootnoteRef, NodeRef, RichText
-
-from factories import rt
 
 
 # -- renderer -----------------------------------------------------------
@@ -69,3 +79,220 @@ def test_the_record_notes_citations_and_footnotes_written_in_place() -> None:
         with recording_written_links() as written:
             MarkdownRenderer(escape=True).render_text(text)
     assert [id(edge) for edge in written] == [id(text.cites[0]), id(text.footnotes[0])]
+
+
+# -- converter ----------------------------------------------------------
+
+
+def _cnd(nodes, *, footnotes=(), bibliography=()) -> Cnd:
+    return Cnd(
+        cnd_version="0.5.0",
+        built_at=datetime(2026, 11, 28, tzinfo=timezone.utc),
+        doc=DocMetadata(title="T"),
+        nodes=list(nodes),
+        footnotes=list(footnotes),
+        bibliography=list(bibliography),
+    )
+
+
+def _note(label: str, text: str = "A footnote text.") -> Footnote:
+    return Footnote(id=uuid4(), label=label, children=[para(text)])
+
+
+def _entry(label: str) -> BibEntry:
+    return BibEntry(id=uuid4(), label=label, formatted=rt(f"{label}, A. (2024). A title."))
+
+
+def _list(*items) -> ListNode:
+    return ListNode(type="list", id=uuid4(), ordered=False, items=list(items))
+
+
+def _convert(cnd: Cnd, **options) -> str:
+    return MarkdownConverter(**options).convert(cnd).text
+
+
+def _body(md: str) -> str:
+    return md.split("---\n", 2)[-1].strip()
+
+
+def _parse(md: str) -> tuple[list, dict]:
+    env: dict = {}
+    tokens = MarkdownIt("commonmark").use(footnote_plugin).parse(_body(md), env)
+    return tokens, env
+
+
+def _inline(tokens) -> list:
+    return [child for token in tokens for child in token.children or []]
+
+
+def _footnote_refs(md: str) -> list[str]:
+    """The label of every footnote reference a GFM reader resolves to a
+    definition (an undefined one stays text and is not here)."""
+    tokens, _ = _parse(md)
+    return [t.meta["label"] for t in _inline(tokens) if t.type == "footnote_ref"]
+
+
+def _links(md: str) -> list[tuple[str, str]]:
+    tokens, _ = _parse(md)
+    children = _inline(tokens)
+    found = []
+    for i, child in enumerate(children):
+        if child.type == "link_open":
+            words = []
+            for later in children[i + 1:]:
+                if later.type == "link_close":
+                    break
+                words.append(later.content)
+            found.append(("".join(words), child.attrs["href"]))
+    return found
+
+
+def _anchor_ids(md: str) -> list[str]:
+    return re.findall(r'<a id="([^"]*)"></a>', md)
+
+
+def _assert_every_link_lands(md: str) -> None:
+    ids = _anchor_ids(md)
+    for _, href in _links(md):
+        if href.startswith("#"):
+            assert ids.count(href[1:]) == 1, href
+    for anchor in ids:
+        assert ("#" + anchor) in {href for _, href in _links(md)}, anchor
+
+
+def test_a_footnote_mark_in_a_list_item_becomes_its_reference() -> None:
+    """The producer case: the item keeps its printed "1", and ``[^1]`` used
+    to come after the whole list."""
+    item_text = rt("Second item.1", footnotes=[FootnoteRef(label="1", text_span=[12, 13])])
+    cnd = _cnd([_list(item("First item."), item(para(item_text)))], footnotes=[_note("1")])
+    md = _convert(cnd)
+    body = _body(md)
+    assert "- Second item.[^1]\n" in body
+    assert "item.1" not in body
+    assert body.count("[^1]") == 2  # the reference and its definition
+    assert "[^1]: A footnote text." in body
+    assert _footnote_refs(md) == ["1"]
+
+
+def test_a_paragraph_mark_and_its_definition_resolve() -> None:
+    text = rt("Pressure rose.1 Then it fell.2",
+              footnotes=[FootnoteRef(label="a", text_span=[14, 15]),
+                         FootnoteRef(label="b", text_span=[29, 30])])
+    md = _convert(_cnd([para(text)], footnotes=[_note("a"), _note("b", "Other.")]))
+    body = _body(md)
+    assert body.startswith("Pressure rose.[^a] Then it fell.[^b]\n\n## Footnotes")
+    assert _footnote_refs(md) == ["a", "b"]
+
+
+def test_a_restarted_counter_label_resolves_through_the_label_encoding() -> None:
+    text = rt("item1", footnotes=[FootnoteRef(label="1~2", text_span=[4, 5])])
+    md = _convert(_cnd([para(text)], footnotes=[_note("1~2")]))
+    assert "item[^1%7E2]" in md and "[^1%7E2]: A footnote text." in md
+    assert _footnote_refs(md) == ["1%7E2"]
+
+
+def test_a_footnote_without_a_span_stays_on_the_marker_line() -> None:
+    text = rt("Pressure rose.", footnotes=[FootnoteRef(label="a")])
+    md = _convert(_cnd([para(text)], footnotes=[_note("a")]))
+    assert _body(md).startswith("Pressure rose.\n[^a]\n\n")
+    assert _footnote_refs(md) == ["a"]
+
+
+def test_a_footnote_to_no_definition_keeps_its_words_and_its_marker() -> None:
+    text = rt("Pressure rose.1", footnotes=[FootnoteRef(label="ghost", text_span=[14, 15])])
+    result = MarkdownConverter().convert(_cnd([para(text)]))
+    assert _body(result.text) == "Pressure rose.1\n[^ghost]"
+    assert any("ghost" in warning for warning in result.warnings)
+
+
+def test_a_footnote_losing_to_an_overlapping_reference_is_written_once() -> None:
+    text = rt("Grille brute en annexe.",
+              refs=[NodeRef(label="grid", text_span=[0, 11])],
+              footnotes=[FootnoteRef(label="a", text_span=[7, 12])])
+    heading = HeadingNode(type="heading", id=uuid4(), level=2, label="grid", text=rt("Grid"),
+                          heading_path=["Grid"])
+    md = _convert(_cnd([heading, para(text)], footnotes=[_note("a")]))
+    body = _body(md)
+    assert "[Grille brut](#grid)e en annexe.\n[^a]" in body
+    assert _footnote_refs(md) == ["a"]
+
+
+def test_a_mark_followed_by_a_parenthesis_stays_a_footnote() -> None:
+    text = rt("rose1 (see the table)", footnotes=[FootnoteRef(label="a", text_span=[4, 5])])
+    md = _convert(_cnd([para(text)], footnotes=[_note("a")]))
+    assert _footnote_refs(md) == ["a"]
+    md = _convert(_cnd([para(rt("rose1(see)", footnotes=[FootnoteRef(label="a", text_span=[4, 5])]))],
+                       footnotes=[_note("a")]))
+    assert _footnote_refs(md) == ["a"]
+    assert _links(md) == []
+
+
+def test_a_mark_opening_a_line_never_becomes_a_definition() -> None:
+    text = rt("1: the first gloss", footnotes=[FootnoteRef(label="a", text_span=[0, 1])])
+    md = _convert(_cnd([para(text)], footnotes=[_note("a")]))
+    assert _footnote_refs(md) == ["a"]
+    tokens, env = _parse(md)
+    assert env["footnotes"]["list"][0]["count"] == 1
+
+
+def test_a_citation_links_to_its_bibliography_entry() -> None:
+    text = rt("Selon Smith et al., la méthode tient.",
+              cites=[CiteRef(label="smith", text_span=[6, 18], form="prose", supplement="p. 12")])
+    md = _convert(_cnd([para(text)], bibliography=[_entry("smith")]))
+    body = _body(md)
+    assert body.startswith("Selon [Smith et al.](#smith), la méthode tient.\n\n## Bibliography")
+    assert '- <a id="smith"></a>**smith** — smith, A. (2024). A title.' in body
+    _assert_every_link_lands(md)
+
+
+def test_a_citation_without_a_span_links_from_the_marker_line() -> None:
+    text = rt("La méthode tient.", cites=[CiteRef(label="smith", supplement="p. 12"),
+                                          CiteRef(label="smith", form="prose")])
+    md = _convert(_cnd([para(text)], bibliography=[_entry("smith")]))
+    assert _body(md).startswith(
+        "La méthode tient.\n[smith, p. 12](#smith) [smith](#smith)\n\n"
+    )
+    _assert_every_link_lands(md)
+
+
+def test_a_silent_citation_writes_nothing_and_anchors_nothing() -> None:
+    text = rt("La méthode tient.", cites=[CiteRef(label="smith", form="none")])
+    md = _convert(_cnd([para(text)], bibliography=[_entry("smith")]))
+    assert _body(md).startswith("La méthode tient.\n\n## Bibliography")
+    assert _anchor_ids(md) == []
+
+
+def test_an_entry_no_citation_names_gets_no_anchor() -> None:
+    text = rt("Selon Smith.", cites=[CiteRef(label="smith", text_span=[6, 11])])
+    md = _convert(_cnd([para(text)], bibliography=[_entry("smith"), _entry("other")]))
+    assert _anchor_ids(md) == ["smith"]
+    assert "- **other** —" in md
+
+
+def test_text_only_keeps_footnotes_in_place_and_citations_as_labels() -> None:
+    text = rt("Selon Smith, la note1.",
+              cites=[CiteRef(label="smith", text_span=[6, 11])],
+              footnotes=[FootnoteRef(label="a", text_span=[20, 21])])
+    md = _convert(_cnd([para(text)], footnotes=[_note("a")], bibliography=[_entry("smith")]),
+                  text_only=True)
+    body = _body(md)
+    assert body.startswith("Selon Smith, la note[^a].\n[smith]\n\n")
+    assert "<a id" not in md
+    assert _footnote_refs(md) == ["a"]
+
+
+def test_each_marker_is_written_exactly_once() -> None:
+    """In place or on the marker line, never both."""
+    text = rt("Selon Smith, voir la note1 et la section.",
+              refs=[NodeRef(label="sec", text_span=[33, 40])],
+              cites=[CiteRef(label="smith", text_span=[6, 11])],
+              footnotes=[FootnoteRef(label="a", text_span=[25, 26])])
+    heading = HeadingNode(type="heading", id=uuid4(), level=2, label="sec", text=rt("Sec"),
+                          heading_path=["Sec"])
+    md = _convert(_cnd([heading, para(text)], footnotes=[_note("a")],
+                       bibliography=[_entry("smith")]))
+    body = _body(md)
+    assert "Selon [Smith](#smith), voir la note[^a] et la [section](#sec).\n\n" in body
+    assert _footnote_refs(md) == ["a"]
+    assert sorted(href for _, href in _links(md)) == ["#sec", "#smith"]
+    _assert_every_link_lands(md)
