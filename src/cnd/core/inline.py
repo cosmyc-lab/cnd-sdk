@@ -9,9 +9,11 @@ It cuts ``value`` at every mark boundary, and at every edge boundary
 when the caller asks for edges to be wrapped (``edge_wrap``), and builds
 a tree of nested spans. Where two spans cross, the one that ends first
 closes and the other is reopened after it, as text editors do, so the
-output always nests. The HTML renderer wraps the ``links`` edges (the
-linked text becomes an ``<a>``) and returns ``None`` for every other
-edge; every other marker is appended after its block (see
+output always nests. A caller wraps the edges it can write in place and
+returns ``None`` for the others: the HTML renderer wraps the ``links``
+edges (the linked text becomes an ``<a>``); the Markdown renderer wraps
+links, references and citations, and replaces a footnote's printed mark
+with ``[^label]``. Every other marker is appended after its block (see
 ``cnd.converters.base``), so no edge cut that renders nothing splits a
 mark for no reason.
 
@@ -31,9 +33,11 @@ from cnd.core.text import ATOMIC_MARK_KINDS, Edge, Mark, RichText
 
 InlineDialect = Literal["markdown", "html", "plain"]
 
-EdgeWrap = Callable[[Edge], "tuple[str, str] | None"]
+EdgeWrap = Callable[[Edge], "tuple[str, str] | str | None"]
 """Given an edge, the text to put before and after the span it covers,
-inserted verbatim; ``None`` leaves that edge out."""
+inserted verbatim; or one string that replaces the covered text (a
+footnote's printed mark written ``[^label]``); ``None`` leaves that edge
+out."""
 
 _EDGE = "\x00edge"
 """The kind of an edge span; no mark kind can collide with it."""
@@ -75,6 +79,7 @@ class _Span:
     mark: Mark | None = None
     wrap: tuple[str, str] = ("", "")
     edge: Edge | None = None
+    replace: str | None = None
 
 
 @dataclass
@@ -228,7 +233,11 @@ def _edge_spans(text: RichText, edge_wrap: EdgeWrap | None) -> list[_Span]:
         start = max(edge.text_span[0], 0)
         end = min(edge.text_span[1], len(text.value))
         wrap = edge_wrap(edge)
-        if wrap is not None and start < end:
+        if wrap is None or start >= end:
+            continue
+        if isinstance(wrap, str):
+            candidates.append(_Span(start, end, _EDGE, edge=edge, replace=wrap))
+        else:
             candidates.append(_Span(start, end, _EDGE, wrap=wrap, edge=edge))
     # Wrapped edges never nest: the outer or first one wins (a stable
     # sort keeps list order on equal spans).
@@ -280,6 +289,8 @@ def _render_html(value: str, piece: _Piece) -> str:
         return f'<code class="math">{html_escape(source)}</code>'
     if span is not None and span.kind == "code":
         return f"<code>{html_escape(value[piece.start : piece.end])}</code>"
+    if span is not None and span.replace is not None:
+        return _replacement(span, piece)
     inner = "".join(
         html_escape(value[child[0] : child[1]])
         if isinstance(child, tuple)
@@ -329,7 +340,13 @@ class _MarkdownWriter:
         for child in piece.children:
             if isinstance(child, tuple):
                 chunk = self.value[child[0] : child[1]]
-                out.append(escape_block(chunk) if self.escape else chunk)
+                if self.escape:
+                    chunk = escape_block(chunk)
+                    if previous is not None and _extends_replacement(previous, chunk):
+                        # "[^1](see)" would read as a link, "[^1]: …" at
+                        # the start of a line as a footnote definition.
+                        chunk = f"\\{chunk}"
+                out.append(chunk)
                 previous = None
                 continue
             # Judged on what was written, not on the syntax chosen: a mark
@@ -362,6 +379,8 @@ class _MarkdownWriter:
             raw = span.mark.raw if span.mark is not None else None
             source = raw.value if raw is not None else covered
             return f"${_one_line(source)}$", "$"
+        if span.replace is not None:
+            return _replacement(span, piece), ""
         inner = self.render(piece)
         if span.kind == _EDGE:
             return f"{span.wrap[0]}{inner}{span.wrap[1]}", ""
@@ -405,6 +424,22 @@ class _MarkdownWriter:
         if delimiter.startswith("~") and "~" in (prev, first, last, nxt):
             return False
         return _left_flanking(prev, first) and _right_flanking(last, nxt)
+
+
+def _replacement(span: _Span, piece: _Piece) -> str:
+    """The replacement of an edge span, written by its first piece only: a
+    span split at a crossing mark replaces its covered text once."""
+    assert span.replace is not None
+    return span.replace if piece.start == span.start else ""
+
+
+def _extends_replacement(previous: tuple[_Piece, str], chunk: str) -> bool:
+    """Whether ``chunk``, written right after the piece ``previous``, starts
+    with a character that would make a ``]`` the piece ends with (that of a
+    replacement such as ``[^1]``, or of one nested in a mark written as
+    plain text) part of a link or of a footnote definition. Escaping it
+    where nothing needed it changes nothing a reader sees."""
+    return previous[1].endswith("]") and chunk[:1] in ("(", ":")
 
 
 def _ends_with_bang(text: str) -> bool:

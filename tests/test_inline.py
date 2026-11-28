@@ -7,7 +7,7 @@ from markdown_it import MarkdownIt
 from factories import rt
 
 from cnd.core.inline import concat_texts, render_inline, with_whole_mark, wrapped_edges
-from cnd.core.text import LinkRef, Mark, NodeRef, RawSource
+from cnd.core.text import FootnoteRef, LinkRef, Mark, NodeRef, RawSource
 
 
 def m(start: int, end: int, kind: str, **kw) -> Mark:
@@ -247,6 +247,48 @@ class TestEdges:
             '<a href="u">ab</a><code>cde</code>f'
         )
         assert wrapped_edges(text, self._anchor) == [link]
+
+
+class TestEdgeReplacement:
+    """An ``edge_wrap`` that returns one string replaces the covered text
+    (a footnote's printed mark becomes ``[^label]``)."""
+
+    @staticmethod
+    def _note(edge) -> str:
+        return f"[^{edge.label}]"
+
+    def test_the_covered_text_is_replaced(self) -> None:
+        text = rt("Second item.1", footnotes=[FootnoteRef(label="1", text_span=[12, 13])])
+        assert md(text, escape=True, edge_wrap=self._note) == "Second item.[^1]"
+        assert render_inline(text, "html", edge_wrap=self._note) == "Second item.[^1]"
+        assert wrapped_edges(text, self._note, "markdown") == text.footnotes
+
+    def test_a_mark_inside_the_replaced_text_goes_with_it(self) -> None:
+        text = rt(
+            "word1 more", marks=[m(4, 5, "sup")],
+            footnotes=[FootnoteRef(label="1", text_span=[4, 5])],
+        )
+        assert md(text, escape=True, edge_wrap=self._note) == "word[^1] more"
+
+    def test_a_replacement_split_by_a_crossing_mark_is_written_once(self) -> None:
+        text = rt(
+            "abcdefgh", marks=[m(0, 5, "strong")],
+            footnotes=[FootnoteRef(label="n", text_span=[3, 8])],
+        )
+        out = md(text, escape=True, edge_wrap=self._note)
+        assert out.count("[^n]") == 1
+        assert "d" not in out and "fgh" not in out
+        assert render_inline(text, "html", edge_wrap=self._note) == (
+            "<strong>abc[^n]</strong>"
+        )
+
+    @pytest.mark.parametrize("after", ["(see)", ": a gloss"])
+    def test_what_follows_cannot_extend_the_replacement(self, after) -> None:
+        """``[^1](see)`` would be a link and ``[^1]:`` at the start of a line
+        a footnote definition, so the next character is escaped."""
+        text = rt(f"1{after}", footnotes=[FootnoteRef(label="1", text_span=[0, 1])])
+        out = md(text, escape=True, edge_wrap=self._note)
+        assert out == f"[^1]\\{after}"
 
 
 class TestComposition:
