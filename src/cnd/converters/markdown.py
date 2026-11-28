@@ -130,18 +130,21 @@ class MarkdownConverter(CndConverter):
       written ``[text](#anchor)`` over the text it spans, and the entry
       it names opens with ``<a id="anchor"></a>`` in the bibliography; a
       ``footnotes`` edge whose label resolves to a footnote replaces the
-      printed mark its span covers with ``[^label]``, which resolves to
-      the definition under the same ``markdown_label``. A silent
-      citation writes nothing. A text-only conversion still writes
-      footnotes in place (``[^label]`` is not HTML), but no citation.
+      printed mark its span covers with ``[^label]`` (text equal to the
+      label, or made of digits, punctuation, symbols and superscript
+      characters with no letter), or writes ``[^label]`` right after the
+      words it covers when they are not a mark; it resolves to the
+      definition under the same ``markdown_label``. Only an entry a
+      citation links to in place gets an anchor. A silent citation
+      writes nothing. A text-only conversion still writes footnotes in
+      place (``[^label]`` is not HTML), but no citation.
     - Per-block markers appended on their own line under each block, for
       every edge of a text in the block that the renderer did not write
       in place (``cnd.core.render.recording_written_links``): no usable
       span, inside a ``code`` or ``math`` atom, losing to an overlapping
       edge, or a label with no target. ``[label](#anchor)`` (or
-      ``[label]``, see above) for ``refs``; for ``cites`` the same,
-      ``[label, supplement](#anchor)`` with a supplement, ``[label]``
-      when the entry has no anchor; ``[^label]`` for ``footnotes``; and
+      ``[label]``, see above) for ``refs``; pandoc-style ``[@label]`` /
+      ``@label`` for ``cites``; ``[^label]`` for ``footnotes``; and
       ``[href](href)`` for ``links``
       — the href is the only text a ``LinkRef`` carries, so it stands in
       for the display text a Markdown link normally has. An href the URL
@@ -181,11 +184,12 @@ class MarkdownConverter(CndConverter):
       markers are appended under the block, not spliced into the text at
       their standoff offsets, so marker *position* inside a text is lost.
       Their relative order is preserved.
-    - The words a footnote's span covers: they are the printed mark,
-      which ``[^label]`` replaces.
-    - ``CiteRef.form`` — only the ``none`` (silent citation) distinction
-      survives; a citation in place keeps its printed words, whatever
-      their form.
+    - A footnote's printed mark, which ``[^label]`` replaces (a GFM
+      reader numbers it again).
+    - ``CiteRef.form`` — a citation in place keeps its printed words,
+      whatever their form; on the marker line only the ``none`` (silent
+      citation) and prose-vs-bracketed distinctions survive, and
+      ``full``, ``author`` and ``year`` collapse into their neighbours.
     - ``state_metadata`` on every node, and ``NodeLocation.page``:
       Markdown has no page model and no place for producer state.
     - Node ``id``, and the ``label`` of a node no reference names:
@@ -264,20 +268,18 @@ class MarkdownConverter(CndConverter):
         with recording_written_links(), providing_ref_targets(
             targets, citations=citations, footnotes=notes
         ):
-            return self._convert(cnd, targets, citations)
+            return self._convert(cnd, targets)
 
-    def _convert(
-        self,
-        cnd: Cnd,
-        targets: frozenset[str] = frozenset(),
-        citations: frozenset[str] = frozenset(),
-    ) -> ConversionResult:
+    def _convert(self, cnd: Cnd, targets: frozenset[str] = frozenset()) -> ConversionResult:
         warnings: list[str] = []
+        # The labels of the citations the renderer links in place, gathered
+        # block by block: the bibliography anchors exactly these entries.
+        cited: set[str] = set()
         sections = [
             self._front_matter(cnd),
-            self._body(cnd, warnings, targets, citations),
-            self._footnotes_section(cnd, warnings, targets, citations),
-            self._bibliography_section(cnd, warnings, citations),
+            self._body(cnd, warnings, targets, cited),
+            self._footnotes_section(cnd, warnings, targets, cited),
+            self._bibliography_section(cnd, warnings, cited),
         ]
         text = "\n\n".join(section for section in sections if section)
         return ConversionResult(text=text + "\n", warnings=tuple(warnings))
@@ -321,10 +323,10 @@ class MarkdownConverter(CndConverter):
         cnd: Cnd,
         warnings: list[str],
         targets: frozenset[str] = frozenset(),
-        citations: frozenset[str] = frozenset(),
+        cited: set[str] | None = None,
     ) -> str:
         blocks = [
-            self._block(cnd, visit.node, warnings, targets, citations) for visit in iter_body(cnd)
+            self._block(cnd, visit.node, warnings, targets, cited) for visit in iter_body(cnd)
         ]
         return "\n\n".join(block for block in blocks if block)
 
@@ -334,7 +336,7 @@ class MarkdownConverter(CndConverter):
         node: CndNode,
         warnings: list[str],
         targets: frozenset[str] = frozenset(),
-        citations: frozenset[str] = frozenset(),
+        cited: set[str] | None = None,
     ) -> str:
         """One block, the anchors of the reference targets it renders, and,
         on its own line under it, its markers."""
@@ -346,7 +348,9 @@ class MarkdownConverter(CndConverter):
         )
         if anchors:
             rendered = _with_anchors(node, rendered, anchors)
-        markers = self._marker_line(cnd, node, warnings, written, targets, citations)
+        if cited is not None:
+            cited.update(edge.label for edge in written if isinstance(edge, CiteRef))
+        markers = self._marker_line(cnd, node, warnings, written, targets)
         if markers and rendered:
             # Only a paragraph or a heading takes its markers on the next
             # line. Under any other block (list, table, quote, admonition,
@@ -363,7 +367,6 @@ class MarkdownConverter(CndConverter):
         warnings: list[str],
         written: list[Edge],
         targets: frozenset[str] = frozenset(),
-        citations: frozenset[str] = frozenset(),
     ) -> str:
         """The markers of the block the renderer has just rendered. An edge
         the renderer noted as written in place (``written``, from
@@ -376,7 +379,7 @@ class MarkdownConverter(CndConverter):
             if pending[id(marker.link)] > 0:
                 pending[id(marker.link)] -= 1
                 continue
-            rendered.append(self._marker(marker, schemes, targets, citations))
+            rendered.append(self._marker(marker, schemes, targets))
         return " ".join(part for part in rendered if part)
 
     @staticmethod
@@ -384,7 +387,6 @@ class MarkdownConverter(CndConverter):
         marker: ResolvedMarker,
         schemes: frozenset[str] = frozenset(),
         targets: frozenset[str] = frozenset(),
-        citations: frozenset[str] = frozenset(),
     ) -> str:
         if marker.family == "refs":
             if marker.label in targets:
@@ -400,17 +402,21 @@ class MarkdownConverter(CndConverter):
             if not is_safe_url(href, schemes):
                 return escape_block(text)
             return f"[{escape_inline(text)}]({escape_destination(href)})"
-        # A citation: a silent one writes nothing; any other is its label
-        # and its supplement, linked to the entry's anchor when it has one,
-        # as a reference is.
-        if getattr(marker.link, "form", None) == "none":
-            return ""
+        # A citation the renderer could not place keeps the pandoc notation
+        # (docs/adr/0034); a silent one writes nothing.
+        form = getattr(marker.link, "form", None)
         supplement = getattr(marker.link, "supplement", None)
-        tail = f", {escape_inline(_single_line(supplement))}" if supplement else ""
-        if marker.label in citations:
-            text = escape_inline(_single_line(marker.label))
-            return f"[{text}{tail}](#{markdown_anchor(marker.label)})"
-        return f"[{_label_text(marker.label)}{tail}]"
+        if supplement:
+            supplement = escape_inline(_single_line(supplement))
+        if form == "none":
+            return ""
+        if form in ("prose", "author", "year"):
+            base = f"@{_label_text(marker.label)}"
+            return f"{base} [{supplement}]" if supplement else base
+        inner = f"@{_label_text(marker.label)}"
+        if supplement:
+            inner = f"{inner}, {supplement}"
+        return f"[{inner}]"
 
     # -- pools ----------------------------------------------------------
 
@@ -419,13 +425,13 @@ class MarkdownConverter(CndConverter):
         cnd: Cnd,
         warnings: list[str],
         targets: frozenset[str] = frozenset(),
-        citations: frozenset[str] = frozenset(),
+        cited: set[str] | None = None,
     ) -> str:
         if not cnd.footnotes:
             return ""
         lines = [f"## {self.footnotes_title}", ""]
         lines.extend(
-            self._footnote_definition(cnd, note, warnings, targets, citations)
+            self._footnote_definition(cnd, note, warnings, targets, cited)
             for note in cnd.footnotes
         )
         return "\n".join(lines)
@@ -436,13 +442,13 @@ class MarkdownConverter(CndConverter):
         note: Footnote,
         warnings: list[str],
         targets: frozenset[str] = frozenset(),
-        citations: frozenset[str] = frozenset(),
+        cited: set[str] | None = None,
     ) -> str:
         """``[^label]: first block``; every further line is indented four
         spaces, so several blocks stay inside the one footnote. The label
         goes through ``markdown_label``, as the marker's does."""
         blocks = [
-            self._block(cnd, child, warnings, targets, citations)
+            self._block(cnd, child, warnings, targets, cited)
             for child in expand_headings(note.children)
         ]
         body = "\n\n".join(block for block in blocks if block)
@@ -451,10 +457,12 @@ class MarkdownConverter(CndConverter):
         return "\n".join([f"[^{markdown_label(note.label)}]: {lines[0]}".rstrip(), *rest])
 
     def _bibliography_section(
-        self, cnd: Cnd, warnings: list[str], citations: frozenset[str] = frozenset()
+        self, cnd: Cnd, warnings: list[str], cited: Iterable[str] = ()
     ) -> str:
-        """One item per entry; an entry a citation links to opens with its
-        anchor (once, on the entry ``Cnd.resolve`` returns for the label)."""
+        """One item per entry; an entry a citation links to in place
+        (``cited``) opens with its anchor, once, on the entry
+        ``Cnd.resolve`` returns for the label."""
+        cited = frozenset(cited)
         if not cnd.bibliography:
             return ""
         lines = [f"## {self.bibliography_title}", ""]
@@ -464,7 +472,7 @@ class MarkdownConverter(CndConverter):
                 warnings.append(warning)
             anchor = (
                 f'<a id="{markdown_anchor(entry.label)}"></a>'
-                if entry.label in citations and cnd.resolve(entry.label) is entry
+                if entry.label in cited and cnd.resolve(entry.label) is entry
                 else ""
             )
             lines.append(
@@ -494,8 +502,9 @@ def _ref_targets(cnd: Cnd) -> frozenset[str]:
 
 def _cite_targets(cnd: Cnd) -> frozenset[str]:
     """The labels a ``cites`` edge that writes something (not a silent
-    citation) names and that resolve to a bibliography entry: the entries
-    that get an anchor, and the only ones a citation links to."""
+    citation) names and that resolve to a bibliography entry: the only ones
+    a citation may link to. An entry gets its anchor once a citation does
+    link to it in place."""
     named = {
         edge.label
         for visit in cnd.iter_all()

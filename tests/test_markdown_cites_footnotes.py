@@ -247,13 +247,36 @@ def test_a_citation_links_to_its_bibliography_entry() -> None:
     _assert_every_link_lands(md)
 
 
-def test_a_citation_without_a_span_links_from_the_marker_line() -> None:
+def test_a_citation_without_a_span_keeps_its_pandoc_marker() -> None:
+    """The marker line is unchanged (docs/adr/0034): nothing links there,
+    so the entry gets no anchor."""
     text = rt("La méthode tient.", cites=[CiteRef(label="smith", supplement="p. 12"),
                                           CiteRef(label="smith", form="prose")])
     md = _convert(_cnd([para(text)], bibliography=[_entry("smith")]))
-    assert _body(md).startswith(
-        "La méthode tient.\n[smith, p. 12](#smith) [smith](#smith)\n\n"
-    )
+    assert _body(md).startswith("La méthode tient.\n[@smith, p. 12] @smith\n\n")
+    assert _anchor_ids(md) == []
+    assert "- **smith** —" in md
+
+
+def test_a_citation_losing_to_an_overlapping_link_keeps_its_pandoc_marker() -> None:
+    text = rt("Selon Smith.", refs=[NodeRef(label="sec", text_span=[0, 11])],
+              cites=[CiteRef(label="smith", text_span=[6, 11])])
+    heading = HeadingNode(type="heading", id=uuid4(), level=2, label="sec", text=rt("Sec"),
+                          heading_path=["Sec"])
+    md = _convert(_cnd([heading, para(text)], bibliography=[_entry("smith")]))
+    assert "[Selon Smith](#sec).\n[@smith]\n\n" in md
+    assert _anchor_ids(md) == ["sec"]
+    _assert_every_link_lands(md)
+
+
+def test_an_entry_linked_once_is_anchored_once() -> None:
+    """One placed citation anchors the entry; the span-less one beside it
+    keeps its pandoc marker."""
+    text = rt("Selon Smith.", cites=[CiteRef(label="smith", text_span=[6, 11]),
+                                     CiteRef(label="smith")])
+    md = _convert(_cnd([para(text)], bibliography=[_entry("smith")]))
+    assert _body(md).startswith("Selon [Smith](#smith).\n[@smith]\n\n")
+    assert _anchor_ids(md) == ["smith"]
     _assert_every_link_lands(md)
 
 
@@ -271,14 +294,14 @@ def test_an_entry_no_citation_names_gets_no_anchor() -> None:
     assert "- **other** —" in md
 
 
-def test_text_only_keeps_footnotes_in_place_and_citations_as_labels() -> None:
+def test_text_only_keeps_footnotes_in_place_and_citations_in_pandoc() -> None:
     text = rt("Selon Smith, la note1.",
               cites=[CiteRef(label="smith", text_span=[6, 11])],
               footnotes=[FootnoteRef(label="a", text_span=[20, 21])])
     md = _convert(_cnd([para(text)], footnotes=[_note("a")], bibliography=[_entry("smith")]),
                   text_only=True)
     body = _body(md)
-    assert body.startswith("Selon Smith, la note[^a].\n[smith]\n\n")
+    assert body.startswith("Selon Smith, la note[^a].\n[@smith]\n\n")
     assert "<a id" not in md
     assert _footnote_refs(md) == ["a"]
 

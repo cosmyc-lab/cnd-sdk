@@ -332,7 +332,7 @@ def test_unformatted_entry_warns_through_the_converter() -> None:
         ],
     )
     result = MarkdownConverter().convert(cnd)
-    assert '- <a id="lee2020"></a>**lee2020** — Lee, K.. (2020). Structured only' in result.text
+    assert "- **lee2020** — Lee, K.. (2020). Structured only" in result.text
     assert any("no 'formatted' string" in w for w in result.warnings)
 
 
