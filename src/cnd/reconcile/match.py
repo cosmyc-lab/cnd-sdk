@@ -1,5 +1,5 @@
 """Node matching across two CNDs — reference algorithm "matching v3"
-(docs/adr/0032, which extends docs/adr/0018 and replaces the footnote
+(docs/adr/0033, which extends docs/adr/0018 and replaces the footnote
 keying of docs/adr/0029).
 
 The matcher answers "is this the same node as in the previous build?"
@@ -84,7 +84,7 @@ from cnd.core.hashing import node_hash, pool_entry_hash
 from cnd.core.nodes import CndNode, FigureNode, HeadingNode, child_slots
 
 MATCHER_VERSION = "v3"
-"""The version of the reference algorithm implemented here (docs/adr/0032)."""
+"""The version of the reference algorithm implemented here (docs/adr/0033)."""
 
 MatchPass = Literal["label", "hash+path", "hash", "path+type", "container-hash"]
 """Which pass matched a pair."""

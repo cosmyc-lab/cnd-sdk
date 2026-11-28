@@ -1,5 +1,5 @@
 """Reconciliation — matching v3 and the diff built on it (docs/adr/0018,
-docs/adr/0032).
+docs/adr/0033).
 
 Two kinds of test live here. The per-pass tests pin *which* key matched a
 pair, and each is built so that only the pass under test can match the
@@ -850,7 +850,7 @@ class TestReconcileAgainstTheCorpus:
             assert len(set(ids)) == len(ids), f"{directory.name}: duplicate ids"
 
 
-# --- matching v3: footnotes by content, real moves only (docs/adr/0032) ---
+# --- matching v3: footnotes by content, real moves only (docs/adr/0033) ---
 
 
 def _note(label: str, *texts: str, id: UUID | None = None) -> Footnote:
@@ -1058,7 +1058,7 @@ def _brute_earliest_longest_increasing(keys):
 def test_the_moved_tie_break_keeps_the_earliest_longest_increasing_run():
     """Seeded brute force over small sibling groups: the O(n log n) pick is
     the earliest of the longest increasing runs, which is the v3 contract
-    a second implementation reproduces (docs/adr/0032)."""
+    a second implementation reproduces (docs/adr/0033)."""
     import random
 
     from cnd.reconcile.diff import _earliest_longest_increasing

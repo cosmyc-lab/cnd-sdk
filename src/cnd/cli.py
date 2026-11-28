@@ -20,7 +20,7 @@ pairs under ``fixtures/declaration/``).
 
 ``diff`` is the odd one out and worth flagging to anyone comparing
 implementations: matching v3 is a *versioned reference algorithm*, not a
-normative rule (docs/adr/0018; v3 is docs/adr/0032). Reproducing ``matching.json`` proves an
+normative rule (docs/adr/0018; v3 is docs/adr/0033). Reproducing ``matching.json`` proves an
 implementation runs v3; it is not a conformance requirement on the
 format, and a later version may legitimately differ.
 
@@ -114,7 +114,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "diff",
         help="what moved between two builds of a document",
         description=(
-            "Matching v3 (docs/adr/0032, extending docs/adr/0018) over two "
+            "Matching v3 (docs/adr/0033, extending docs/adr/0018) over two "
             "CNDs: each node is added, "
             "removed, changed, moved or unchanged, plus a diff of both "
             "pools (footnotes matched on their content, citations on their "

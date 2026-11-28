@@ -13,7 +13,7 @@ fixture coordinates, nothing more.
 Cases 08 to 10 exercise what format 0.5 made finer (docs/proposals/0013):
 nodes inside list items and cells, and footnote content. Case 11 pins the
 last pass matching v2 added (docs/adr/0029). Cases 12 to 16 pin what
-matching v3 changed (docs/adr/0032): footnotes matched on their content,
+matching v3 changed (docs/adr/0033): footnotes matched on their content,
 and ``moved`` reported for real moves only.
 """
 

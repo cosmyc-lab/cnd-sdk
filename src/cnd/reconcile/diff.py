@@ -1,5 +1,5 @@
 """``diff(old, new) -> CndDiff`` — what moved between two builds
-(docs/adr/0018; the ``moved`` rule is matching v3's, docs/adr/0032).
+(docs/adr/0018; the ``moved`` rule is matching v3's, docs/adr/0033).
 
 A CND carries no version history: it is an immutable build artifact and
 its node ids are not durable (docs/adr/0015). A consumer that keeps the

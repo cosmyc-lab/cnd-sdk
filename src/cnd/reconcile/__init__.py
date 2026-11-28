@@ -1,5 +1,5 @@
 """Reconciliation — matching nodes across two builds (docs/adr/0018;
-matching v3, docs/adr/0032, which builds on matching v2, docs/adr/0029).
+matching v3, docs/adr/0033, which builds on matching v2, docs/adr/0029).
 
 A **versioned reference algorithm**, not part of the format: it is an SDK
 facility (docs/adr/0006) and creates no conformance obligation on a

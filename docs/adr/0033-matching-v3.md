@@ -7,7 +7,7 @@ related: [0015, 0018, 0028, 0029]
 superseded-by: null
 ---
 
-# ADR 0032 — Matching v3
+# ADR 0033 — Matching v3
 
 ## Status
 Accepted. Extends ADR 0018, whose decision stands: reconciliation is a

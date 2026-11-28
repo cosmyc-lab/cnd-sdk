@@ -116,7 +116,7 @@ with the producers, not the hub (same ADR, §2).
 `diff` sits apart from the other four: matching v3 is a **versioned
 reference algorithm, not a normative rule**
 ([`docs/adr/0018`](docs/adr/0018-reconciliation-reference-algorithm.md);
-v3 itself is [`docs/adr/0032`](docs/adr/0032-matching-v3.md)).
+v3 itself is [`docs/adr/0033`](docs/adr/0033-matching-v3.md)).
 Reproducing `matching.json` proves an implementation runs v3 — it is not
 something the format requires of anyone.
 
@@ -149,7 +149,7 @@ pairing reports which pass made it so a caller can tell the two apart.
 Pass `only_exact=True` to inherit ids on labels alone.
 
 The version implemented is **matching v3**
-([`docs/adr/0032`](docs/adr/0032-matching-v3.md), building on
+([`docs/adr/0033`](docs/adr/0033-matching-v3.md), building on
 [`docs/adr/0029`](docs/adr/0029-matching-v2.md)): it runs over the full
 walk (the body, then every footnote's content) with spec §8 paths, and
 keys a container (list, terms, table, layout, quote, admonition) on its

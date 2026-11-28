@@ -10,7 +10,7 @@ the minor version, fixes bump the patch version).
 ## [Unreleased]
 
 The CND format stays **0.5.0**: no model, schema or hash change. The
-reconciliation algorithm moves to **matching v3** (docs/adr/0032).
+reconciliation algorithm moves to **matching v3** (docs/adr/0033).
 
 ### Changed
 
