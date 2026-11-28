@@ -10,7 +10,8 @@ the minor version, fixes bump the patch version).
 ## [Unreleased]
 
 The default Markdown conversion changes for every document with an internal
-reference that resolves to a node.
+reference that resolves to a node, and for every document with a footnote or
+a citation that has a span.
 
 ### Added
 
@@ -18,6 +19,11 @@ reference that resolves to a node.
   links a `refs` edge to. It needs `escape` and refuses `text_only`.
 - `cnd.core.render.providing_ref_targets`: a converter hands a renderer its
   reference targets for one conversion without changing the renderer.
+- `providing_ref_targets(targets, citations=..., footnotes=...)`: a
+  converter also hands over the bibliography and footnote labels it writes
+  an anchor or a definition for.
+- An `edge_wrap` (`cnd.core.inline`) may return one string, which replaces
+  the text the edge covers, written once even where a mark splits the span.
 - `cnd.core.render.markdown_anchor(label)`: the anchor id for a label,
   `[A-Za-z0-9._:-]` kept, everything else percent-encoded as UTF-8; a link
   to it is `#` plus the same string.
@@ -34,10 +40,25 @@ reference that resolves to a node.
   it off. An injected renderer gets the same anchors; one that does not
   escape free text leaves every reference on the marker line as
   `[label](#anchor)`. A text-only conversion writes no anchor and keeps
-  every reference as `[label]` on the marker line. Footnotes and citations
-  are unchanged.
+  every reference as `[label]` on the marker line.
+- **Markdown output writes footnotes and citations where their marks are**
+  (docs/adr/0033): a footnote edge with a usable span replaces the printed
+  mark it covers with `[^label]` (the label encoded by `markdown_label`, as
+  its definition's is), so "Second item.1" becomes `Second item.[^1]`
+  instead of keeping the "1" and adding `[^1]` after the block. A citation
+  with a usable span links its words to its bibliography entry,
+  `[Smith et al.](#smith2024)`, and the entry opens with
+  `<a id="smith2024"></a>`. The marker line keeps only the edges that cannot
+  be placed. A citation there is written like a reference,
+  `[label](#anchor)` (`[label, supplement](#anchor)` with a supplement,
+  `[label]` without an anchor), instead of pandoc's `[@label]` and
+  `@label`. A text-only conversion writes footnotes in place and every
+  citation as `[label]`.
 - `cnd.core.render.recording_written_links` also records the `refs` edges a
-  renderer writes inline as links to anchors.
+  renderer writes inline as links to anchors, and the citations and
+  footnotes it writes in place.
+- `markdown_label` moves to `cnd.core.markdown_escape`;
+  `cnd.converters.markdown` still exports it.
 
 ## [0.10.0] - 2026-11-05
 

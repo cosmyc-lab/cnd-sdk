@@ -432,6 +432,18 @@ class MarkdownRenderer(NodeRenderer):
     under ``text_only`` there is no anchor to link to, so either writes the
     words plain, even while a converter provides targets. For the same
     reasons, ``ref_targets`` needs ``escape`` and refuses ``text_only``.
+
+    A converter may also provide citation and footnote targets
+    (``providing_ref_targets``; docs/adr/0033). A ``cites`` edge whose
+    label is a citation target is written as a link to its entry's
+    anchor, under the rules of a reference. A ``footnotes`` edge whose
+    label is a footnote target replaces the text its span covers, the
+    printed mark, with ``[^label]`` (the label through
+    ``markdown_label``, as the definition's), written once even where a
+    mark splits the span; a ``(`` or ``:`` right after it is escaped, so
+    it never becomes a link or a definition. Each family links only to
+    the labels of its own set. Footnotes need ``escape`` but not HTML, so
+    ``text_only`` writes them in place too. The record notes both.
     """
 
     def __init__(

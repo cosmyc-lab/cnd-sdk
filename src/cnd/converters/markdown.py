@@ -125,13 +125,24 @@ class MarkdownConverter(CndConverter):
       one whose label resolves to nothing keeps its ``[label]``. A
       text-only conversion writes no anchor (it is HTML), so every
       reference there keeps its ``[label]`` on the marker line.
+    - Citations and footnotes where their marks are (docs/adr/0033): a
+      ``cites`` edge whose label resolves to a bibliography entry is
+      written ``[text](#anchor)`` over the text it spans, and the entry
+      it names opens with ``<a id="anchor"></a>`` in the bibliography; a
+      ``footnotes`` edge whose label resolves to a footnote replaces the
+      printed mark its span covers with ``[^label]``, which resolves to
+      the definition under the same ``markdown_label``. A silent
+      citation writes nothing. A text-only conversion still writes
+      footnotes in place (``[^label]`` is not HTML), but no citation.
     - Per-block markers appended on their own line under each block, for
-      the edges of every text in the block: ``[label](#anchor)`` (or
-      ``[label]``, see above) for every ``refs`` edge the renderer did
-      not write inline,
-      pandoc-style ``[@label]`` / ``@label`` for ``cites``, ``[^label]``
-      for ``footnotes``, and ``[href](href)`` for every ``links`` edge
-      the renderer did not write inline (``cnd.core.render.recording_written_links``)
+      every edge of a text in the block that the renderer did not write
+      in place (``cnd.core.render.recording_written_links``): no usable
+      span, inside a ``code`` or ``math`` atom, losing to an overlapping
+      edge, or a label with no target. ``[label](#anchor)`` (or
+      ``[label]``, see above) for ``refs``; for ``cites`` the same,
+      ``[label, supplement](#anchor)`` with a supplement, ``[label]``
+      when the entry has no anchor; ``[^label]`` for ``footnotes``; and
+      ``[href](href)`` for ``links``
       — the href is the only text a ``LinkRef`` carries, so it stands in
       for the display text a Markdown link normally has. An href the URL
       rule refuses (``cnd.core.urls.is_safe_url``: ``http``, ``https``,
@@ -158,21 +169,23 @@ class MarkdownConverter(CndConverter):
     then belong to the renderer you inject. Whatever the renderer, the
     conversion writes the anchors and hands the renderer its targets
     (``cnd.core.render.providing_ref_targets``), unless the renderer has
-    ``text_only`` set. A ``MarkdownRenderer`` that escapes free text
-    writes the references in place; any other renderer leaves them to the
-    marker line, as ``[label](#anchor)``.
+    ``text_only`` set, in which case only the footnotes are handed. A
+    ``MarkdownRenderer`` that escapes free text writes the references,
+    citations and footnotes in place; any other renderer leaves them to
+    the marker line.
 
     **Irreducibly dropped** — properties of Markdown as a target, the
     same for every document (docs/proposals/0007):
 
-    - ``text_span`` of ``cites`` and ``footnotes``, and of a reference
-      or a link that is not written inline — those markers are appended
-      under the block, not spliced into the text at their standoff
-      offsets, so marker *position* inside a text is lost. Their relative order is
-      preserved.
-    - ``CiteRef.form`` — only the ``none`` (silent citation) and
-      prose-vs-bracketed distinctions survive; ``full``, ``author`` and
-      ``year`` collapse into their neighbours.
+    - ``text_span`` of an edge that is not written in place — those
+      markers are appended under the block, not spliced into the text at
+      their standoff offsets, so marker *position* inside a text is lost.
+      Their relative order is preserved.
+    - The words a footnote's span covers: they are the printed mark,
+      which ``[^label]`` replaces.
+    - ``CiteRef.form`` — only the ``none`` (silent citation) distinction
+      survives; a citation in place keeps its printed words, whatever
+      their form.
     - ``state_metadata`` on every node, and ``NodeLocation.page``:
       Markdown has no page model and no place for producer state.
     - Node ``id``, and the ``label`` of a node no reference names:

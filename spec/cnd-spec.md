@@ -885,7 +885,14 @@ renders what it supports and leaves the text of anything else unchanged.
   same rules, or `[label](#…)` on the marker line when it cannot be
   placed there; one that resolves to nothing stays `[label]` on the
   marker line (docs/adr/0032). The text-only option writes no anchor, so
-  every reference stays `[label]` on the marker line.
+  every reference stays `[label]` on the marker line. A `cites` edge
+  whose label resolves to a bibliography entry links the same way, to an
+  anchor on that entry in the bibliography. A `footnotes` edge whose
+  label resolves to a footnote replaces the printed mark its span covers
+  with `[^label]`, the label encoded as in its definition. Either one
+  that cannot be placed goes to the marker line, a citation written like
+  a reference (docs/adr/0033). The text-only option still writes
+  footnotes in place, but no citation link.
 - **HTML.** Marks map to `<strong>`, `<em>`, `<code>`, `<s>`, `<sup>`,
   `<sub>`, `<u>`, `<mark>`; a `math` mark keeps its source in a
   `<code class="math">` element. An `admonition` maps to an `<aside>`
