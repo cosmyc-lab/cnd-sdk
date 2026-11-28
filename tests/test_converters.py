@@ -168,7 +168,7 @@ def test_spanned_markers_are_written_in_text_order_in_place() -> None:
     index = lines.index("[fig-atom](#fig-atom)")
     # spans: cites[4,11], footnotes[12,21], refs[48,65], cites[68,77]; every
     # spanned edge is written over its words or in place of its mark
-    # (docs/adr/0032, 0033), and the span-less reference alone stays on the
+    # (docs/adr/0032, 0034), and the span-less reference alone stays on the
     # marker line, as a link to its anchor. The fixture's footnote span
     # covers a word, not a printed mark, so the word gives way to it.
     paragraph = lines[index - 1]
@@ -216,7 +216,7 @@ def test_silent_citation_emits_no_marker() -> None:
     # spans: refs[0,11], footnotes[7,12], links[16,22], cites[24,42],
     # cites[58,67], cites[69,77]; the fourth cites edge is form="none"
     # (no marker). The refs, links and spanned cites edges are written over
-    # their words in the paragraph (docs/adr/0031, 0032, 0033); the
+    # their words in the paragraph (docs/adr/0031, 0032, 0034); the
     # footnote loses to the reference its span overlaps, so it alone stays
     # on the marker line.
     assert lines[index] == "[^fn-proto]"

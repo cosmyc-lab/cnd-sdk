@@ -125,7 +125,7 @@ class MarkdownConverter(CndConverter):
       one whose label resolves to nothing keeps its ``[label]``. A
       text-only conversion writes no anchor (it is HTML), so every
       reference there keeps its ``[label]`` on the marker line.
-    - Citations and footnotes where their marks are (docs/adr/0033): a
+    - Citations and footnotes where their marks are (docs/adr/0034): a
       ``cites`` edge whose label resolves to a bibliography entry is
       written ``[text](#anchor)`` over the text it spans, and the entry
       it names opens with ``<a id="anchor"></a>`` in the bibliography; a

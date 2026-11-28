@@ -7,7 +7,7 @@ related: [0031, 0032]
 superseded-by: null
 ---
 
-# ADR 0033 — Markdown writes citations and footnotes where their marks are
+# ADR 0034 — Markdown writes citations and footnotes where their marks are
 
 ## Status
 accepted

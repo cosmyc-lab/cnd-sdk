@@ -42,7 +42,7 @@ a citation that has a span.
   `[label](#anchor)`. A text-only conversion writes no anchor and keeps
   every reference as `[label]` on the marker line.
 - **Markdown output writes footnotes and citations where their marks are**
-  (docs/adr/0033): a footnote edge with a usable span replaces the printed
+  (docs/adr/0034): a footnote edge with a usable span replaces the printed
   mark it covers with `[^label]` (the label encoded by `markdown_label`, as
   its definition's is), so "Second item.1" becomes `Second item.[^1]`
   instead of keeping the "1" and adding `[^1]` after the block. A citation

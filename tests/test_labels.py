@@ -67,7 +67,7 @@ def _tokens(markdown: str) -> list:
 def _assert_only_reference_links(out: str, labels: list[str]) -> None:
     """The only links are the references' links to their anchors and the
     citations' links to their entries' anchors (two citations per entry),
-    and the only HTML is those anchors (docs/adr/0032, docs/adr/0033): a
+    and the only HTML is those anchors (docs/adr/0032, docs/adr/0034): a
     label opens no other link, no image and no other HTML."""
     nodes = [markdown_anchor(f"t{i}-{label}") for i, label in enumerate(labels)]
     entries = [markdown_anchor(f"b{i}-{label}") for i, label in enumerate(labels)]

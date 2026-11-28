@@ -434,7 +434,7 @@ class MarkdownRenderer(NodeRenderer):
     reasons, ``ref_targets`` needs ``escape`` and refuses ``text_only``.
 
     A converter may also provide citation and footnote targets
-    (``providing_ref_targets``; docs/adr/0033). A ``cites`` edge whose
+    (``providing_ref_targets``; docs/adr/0034). A ``cites`` edge whose
     label is a citation target is written as a link to its entry's
     anchor, under the rules of a reference. A ``footnotes`` edge whose
     label is a footnote target replaces the text its span covers, the

@@ -242,7 +242,7 @@ def test_a_paragraph_target_takes_its_anchor_inline() -> None:
 
 def test_span_less_footnotes_and_citations_stay_on_the_marker_line() -> None:
     """Without a span a footnote or a citation keeps its marker
-    (docs/adr/0033); a citation naming no entry is a bracketed label."""
+    (docs/adr/0034); a citation naming no entry is a bracketed label."""
     text = rt(
         "words and more",
         cites=[CiteRef(label="knuth")],

@@ -1,5 +1,5 @@
 """Markdown output writes citations and footnotes where their marks are
-(docs/adr/0033): a citation links to an anchor on its bibliography entry,
+(docs/adr/0034): a citation links to an anchor on its bibliography entry,
 a footnote's printed mark becomes ``[^label]``."""
 
 import re
