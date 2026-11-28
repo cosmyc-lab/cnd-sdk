@@ -18,7 +18,7 @@ built_at: "2026-07-15T08:30:00+00:00"
 
 # 1 Vue d'ensemble
 
-Les [mesures](#durand2025) [^fn-unit] sont récapitulées dans la [table des mesures](#tab-mesures) ; [la struct](#durand2025)ure atomique est illustrée plus bas.
+Les [mesures](#durand2025) nominales[^fn-unit] sont récapitulées dans la [table des mesures](#tab-mesures) ; [la struct](#durand2025)ure atomique est illustrée plus bas.
 [fig-atom](#fig-atom)
 
 1. Étalonner les capteurs

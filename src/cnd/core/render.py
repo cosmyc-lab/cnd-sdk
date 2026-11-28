@@ -18,6 +18,7 @@ This module is part of the zero-dependency core — it must not import
 """
 
 import re
+import unicodedata
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
@@ -363,6 +364,23 @@ def providing_ref_targets(
         _REF_TARGETS.reset(token)
 
 
+def _is_printed_mark(covered: str, label: str) -> bool:
+    """Whether ``covered``, the text a footnote edge's span covers, is the
+    printed mark rather than words: it equals the footnote's label, or it
+    holds no letter and is made only of digits, other numbers (``¹``),
+    punctuation and symbols (``*``, ``†``, ``(1)``) and superscript
+    characters (``ᵃ``). Markdown output replaces a printed mark with
+    ``[^label]`` and writes ``[^label]`` after words (docs/adr/0034)."""
+    if not covered:
+        return False
+    if covered == label:
+        return True
+    return all(
+        unicodedata.category(ch)[0] in "NPS" or unicodedata.decomposition(ch).startswith("<super>")
+        for ch in covered
+    )
+
+
 class MarkdownRenderer(NodeRenderer):
     """Render nodes as CommonMark + GFM Markdown text.
 
@@ -437,11 +455,13 @@ class MarkdownRenderer(NodeRenderer):
     (``providing_ref_targets``; docs/adr/0034). A ``cites`` edge whose
     label is a citation target is written as a link to its entry's
     anchor, under the rules of a reference. A ``footnotes`` edge whose
-    label is a footnote target replaces the text its span covers, the
-    printed mark, with ``[^label]`` (the label through
-    ``markdown_label``, as the definition's), written once even where a
-    mark splits the span; a ``(`` or ``:`` right after it is escaped, so
-    it never becomes a link or a definition. Each family links only to
+    label is a footnote target replaces the text its span covers with
+    ``[^label]`` when that text is the printed mark (``_is_printed_mark``),
+    written once even where a mark splits the span, and otherwise keeps
+    the words and writes ``[^label]`` right after them; the label goes
+    through ``markdown_label``, as the definition's does. A ``(`` or ``:``
+    right after it is escaped, so it never becomes a link or a
+    definition. Each family links only to
     the labels of its own set. Footnotes need ``escape`` but not HTML, so
     ``text_only`` writes them in place too. The record notes both.
     """
@@ -520,10 +540,16 @@ class MarkdownRenderer(NodeRenderer):
             cannot hold. The destination is escaped so that it parses back
             to the href and stays on its line."""
             if isinstance(edge, FootnoteRef):
-                # The mark is replaced, so its words never reach the output.
                 if edge.label not in targets.footnotes:
                     return None
-                return f"[^{markdown_label(edge.label)}]"
+                note = f"[^{markdown_label(edge.label)}]"
+                span = edge.text_span
+                if span and len(span) == 2 and _is_printed_mark(
+                    text.value[max(span[0], 0) : span[1]], edge.label
+                ):
+                    return note
+                # Words, not a mark: they stay, and the reference follows.
+                return "", note
             if isinstance(edge, LinkRef):
                 if not self.links or not is_safe_url(edge.href, self.link_schemes):
                     return None

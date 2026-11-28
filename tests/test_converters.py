@@ -170,9 +170,10 @@ def test_spanned_markers_are_written_in_text_order_in_place() -> None:
     # spanned edge is written over its words or in place of its mark
     # (docs/adr/0032, 0034), and the span-less reference alone stays on the
     # marker line, as a link to its anchor. The fixture's footnote span
-    # covers a word, not a printed mark, so the word gives way to it.
+    # covers a word, not a printed mark, so the word stays and the
+    # reference follows it.
     paragraph = lines[index - 1]
-    written = ["[mesures](#durand2025)", "[^fn-unit]", "[table des mesures](#tab-mesures)",
+    written = ["[mesures](#durand2025)", "nominales[^fn-unit]", "[table des mesures](#tab-mesures)",
                "[la struct](#durand2025)"]
     positions = [paragraph.index(part) for part in written]
     assert positions == sorted(positions)

@@ -6,12 +6,14 @@ import re
 from datetime import datetime, timezone
 from uuid import uuid4
 
+import pytest
 from markdown_it import MarkdownIt
 from mdit_py_plugins.footnote import footnote_plugin
 
 from factories import item, para, rt
 
 from cnd.converters import MarkdownConverter
+from cnd.core.markdown_escape import markdown_label
 from cnd.core.cnd import BibEntry, Cnd, DocMetadata, Footnote
 from cnd.core.nodes import HeadingNode, ListNode
 from cnd.core.render import MarkdownRenderer, providing_ref_targets, recording_written_links
@@ -311,3 +313,48 @@ def test_a_mark_in_a_heading_is_written_in_place() -> None:
     md = _convert(_cnd([heading], footnotes=[_note("a")]))
     assert "## Method[^a]\n" in md
     assert _footnote_refs(md) == ["a"]
+
+
+# -- printed mark or words ----------------------------------------------
+
+
+@pytest.mark.parametrize(("value", "span", "label"), [
+    ("rose1.", [4, 5], "fn"),       # digits
+    ("rose12.", [4, 6], "fn"),
+    ("rose*.", [4, 5], "fn"),       # a symbol
+    ("rose†.", [4, 5], "fn"),
+    ("rose¹.", [4, 5], "fn"),       # superscript characters
+    ("roseᵃ.", [4, 5], "fn"),
+    ("rose(1).", [4, 7], "fn"),
+    ("rosea.", [4, 5], "a"),        # the footnote's label itself
+    ("rose1.", [4, 5], "1~2"),      # a restarted counter prints "1"
+])
+def test_a_printed_mark_is_replaced(value, span, label) -> None:
+    text = rt(value, footnotes=[FootnoteRef(label=label, text_span=span)])
+    with providing_ref_targets(set(), footnotes={label}):
+        out = MarkdownRenderer(escape=True).render_text(text)
+    assert out == f"rose[^{markdown_label(label)}]."
+
+
+@pytest.mark.parametrize(("value", "span"), [
+    ("see the note, after", [4, 12]),
+    ("see note1, after", [4, 9]),       # a letter: words, not a mark
+    ("see a, after", [4, 5]),           # a letter that is not the label
+])
+def test_words_under_a_footnote_span_stay_and_the_reference_follows(value, span) -> None:
+    text = rt(value, footnotes=[FootnoteRef(label="fn", text_span=span)])
+    with providing_ref_targets(set(), footnotes={"fn"}):
+        out = MarkdownRenderer(escape=True).render_text(text)
+    words = value[span[0]:span[1]]
+    assert out == f"see {words}[^fn], after"
+
+
+def test_words_under_a_footnote_span_resolve_in_a_conversion() -> None:
+    text = rt("see the note (and more)", footnotes=[FootnoteRef(label="a", text_span=[4, 12])])
+    md = _convert(_cnd([para(text)], footnotes=[_note("a")]))
+    assert "see the note[^a] (and more)" in md
+    assert _footnote_refs(md) == ["a"]
+    md = _convert(_cnd([para(rt("see the note(s)", footnotes=[FootnoteRef(label="a", text_span=[4, 12])]))],
+                       footnotes=[_note("a")]))
+    assert _footnote_refs(md) == ["a"]
+    assert _links(md) == []
