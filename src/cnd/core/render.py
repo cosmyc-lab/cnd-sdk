@@ -30,7 +30,15 @@ try:  # Python >= 3.11
 except ImportError:  # pragma: no cover — Python 3.10, via pydantic's typing-extensions
     from typing_extensions import assert_never
 
-from cnd.core.inline import EdgeWrap, concat_texts, render_inline, with_whole_mark, wrapped_edges
+from cnd.core.inline import (
+    EdgeSuffix,
+    EdgeWrap,
+    concat_texts,
+    render_inline,
+    with_whole_mark,
+    wrapped_edges,
+    written_span,
+)
 from cnd.core.markdown_escape import (
     escape_block,
     escape_destination,
@@ -365,8 +373,9 @@ def providing_ref_targets(
 
 
 def _is_printed_mark(covered: str, label: str) -> bool:
-    """Whether ``covered``, the text a footnote edge's span covers, is the
-    printed mark rather than words: it equals the footnote's label, or it
+    """Whether ``covered``, the text a footnote reference would replace
+    (``cnd.core.inline.written_span``: out of any atom, without the
+    whitespace around it), is the printed mark rather than words: it equals the footnote's label, or it
     holds no letter and is made only of digits, other numbers (``¹``),
     punctuation and symbols (``*``, ``†``, ``(1)``) and superscript
     characters (``ᵃ``). Markdown output replaces a printed mark with
@@ -457,8 +466,11 @@ class MarkdownRenderer(NodeRenderer):
     anchor, under the rules of a reference. A ``footnotes`` edge whose
     label is a footnote target replaces the text its span covers with
     ``[^label]`` when that text is the printed mark (``_is_printed_mark``),
-    written once even where a mark splits the span, and otherwise keeps
-    the words and writes ``[^label]`` right after them; the label goes
+    and otherwise keeps the words and writes ``[^label]`` right after them
+    (``cnd.core.inline.EdgeSuffix``). Either is written once, even where a
+    mark splits the span, over ``cnd.core.inline.written_span`` (out of any
+    atom, without surrounding whitespace); a span wholly inside an atom is
+    not written and goes to the marker line. The label goes
     through ``markdown_label``, as the definition's does. A ``(`` or ``:``
     right after it is escaped, so it never becomes a link or a
     definition. Each family links only to
@@ -531,7 +543,7 @@ class MarkdownRenderer(NodeRenderer):
         return provided
 
     def _link_wrap_for(self, text: RichText, single_line: bool, targets: _Targets) -> EdgeWrap:
-        def wrap(edge: Edge) -> tuple[str, str] | str | None:
+        def wrap(edge: Edge) -> tuple[str, str] | str | EdgeSuffix | None:
             """``[`` and ``](href)`` around the words of a ``links`` edge
             (under ``links``), ``](#anchor)`` for a ``refs`` or a ``cites``
             edge to a target; ``[^label]`` in place of the printed mark of
@@ -543,13 +555,14 @@ class MarkdownRenderer(NodeRenderer):
                 if edge.label not in targets.footnotes:
                     return None
                 note = f"[^{markdown_label(edge.label)}]"
-                span = edge.text_span
-                if span and len(span) == 2 and _is_printed_mark(
-                    text.value[max(span[0], 0) : span[1]], edge.label
-                ):
+                # Judged on exactly the text the reference would replace.
+                bounds = written_span(text, edge.text_span)
+                if bounds is None:
+                    return None
+                if _is_printed_mark(text.value[bounds[0] : bounds[1]], edge.label):
                     return note
                 # Words, not a mark: they stay, and the reference follows.
-                return "", note
+                return EdgeSuffix(note)
             if isinstance(edge, LinkRef):
                 if not self.links or not is_safe_url(edge.href, self.link_schemes):
                     return None

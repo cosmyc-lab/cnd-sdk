@@ -13,7 +13,7 @@ output always nests. A caller wraps the edges it can write in place and
 returns ``None`` for the others: the HTML renderer wraps the ``links``
 edges (the linked text becomes an ``<a>``); the Markdown renderer wraps
 links, references and citations, and replaces a footnote's printed mark
-with ``[^label]``. Every other marker is appended after its block (see
+with ``[^label]`` (or writes it after the words a footnote's span covers). Every other marker is appended after its block (see
 ``cnd.converters.base``), so no edge cut that renders nothing splits a
 mark for no reason.
 
@@ -33,11 +33,22 @@ from cnd.core.text import ATOMIC_MARK_KINDS, Edge, Mark, RichText
 
 InlineDialect = Literal["markdown", "html", "plain"]
 
-EdgeWrap = Callable[[Edge], "tuple[str, str] | str | None"]
+@dataclass(frozen=True)
+class EdgeSuffix:
+    """What an ``EdgeWrap`` returns to keep the text an edge covers and
+    write ``text`` once, right after it (a footnote reference after the
+    words a span covers)."""
+
+    text: str
+
+
+EdgeWrap = Callable[[Edge], "tuple[str, str] | str | EdgeSuffix | None"]
 """Given an edge, the text to put before and after the span it covers,
-inserted verbatim; or one string that replaces the covered text (a
-footnote's printed mark written ``[^label]``); ``None`` leaves that edge
-out."""
+inserted verbatim (on every piece, when a crossing mark splits the span);
+one string that replaces the covered text (a footnote's printed mark
+written ``[^label]``); an ``EdgeSuffix`` written after it; ``None`` leaves
+that edge out. A replacement and a suffix are written exactly once, over
+``written_span``."""
 
 _EDGE = "\x00edge"
 """The kind of an edge span; no mark kind can collide with it."""
@@ -80,6 +91,7 @@ class _Span:
     wrap: tuple[str, str] = ("", "")
     edge: Edge | None = None
     replace: str | None = None
+    suffix: str | None = None
 
 
 @dataclass
@@ -161,6 +173,30 @@ def wrapped_edges(
     return sorted(seen, key=lambda e: next(i for i, x in enumerate(order) if x is e))
 
 
+def written_span(text: RichText, span: "list[int] | None") -> tuple[int, int] | None:
+    """The part of ``span`` that a replacement or a suffix applies to:
+    clamped to ``text.value``, moved out of any ``code`` or ``math`` atom
+    its start or end falls inside (an atom stays whole), and trimmed of
+    the whitespace around it. ``None`` when nothing is left (a malformed
+    span, or one wholly inside an atom), so the edge is not written."""
+    if not span or len(span) != 2:
+        return None
+    value = text.value
+    start, end = max(span[0], 0), min(span[1], len(value))
+    for mark in text.marks:
+        if mark.kind not in ATOMIC_MARK_KINDS:
+            continue
+        if mark.start < start < mark.end:
+            start = mark.end
+        if mark.start < end < mark.end:
+            end = mark.start
+    while start < end and value[start].isspace():
+        start += 1
+    while start < end and value[end - 1].isspace():
+        end -= 1
+    return (start, end) if start < end else None
+
+
 def _layout(
     text: RichText, dialect: InlineDialect, text_only: bool, edge_wrap: EdgeWrap | None
 ) -> _Piece:
@@ -235,8 +271,18 @@ def _edge_spans(text: RichText, edge_wrap: EdgeWrap | None) -> list[_Span]:
         wrap = edge_wrap(edge)
         if wrap is None or start >= end:
             continue
-        if isinstance(wrap, str):
-            candidates.append(_Span(start, end, _EDGE, edge=edge, replace=wrap))
+        if isinstance(wrap, (str, EdgeSuffix)):
+            # Written once: on bounds that are cuts of the tree, so the
+            # first piece starts where the span does and the last ends
+            # where it ends.
+            bounds = written_span(text, edge.text_span)
+            if bounds is None:
+                continue
+            start, end = bounds
+            if isinstance(wrap, str):
+                candidates.append(_Span(start, end, _EDGE, edge=edge, replace=wrap))
+            else:
+                candidates.append(_Span(start, end, _EDGE, edge=edge, suffix=wrap.text))
         else:
             candidates.append(_Span(start, end, _EDGE, wrap=wrap, edge=edge))
     # Wrapped edges never nest: the outer or first one wins (a stable
@@ -300,7 +346,7 @@ def _render_html(value: str, piece: _Piece) -> str:
     if span is None:
         return inner
     if span.kind == _EDGE:
-        return f"{span.wrap[0]}{inner}{span.wrap[1]}"
+        return f"{span.wrap[0]}{inner}{span.wrap[1]}{_suffix(span, piece)}"
     tag = HTML_TAGS[span.kind]
     return f"<{tag}>{inner}</{tag}>"
 
@@ -383,7 +429,7 @@ class _MarkdownWriter:
             return _replacement(span, piece), ""
         inner = self.render(piece)
         if span.kind == _EDGE:
-            return f"{span.wrap[0]}{inner}{span.wrap[1]}", ""
+            return f"{span.wrap[0]}{inner}{span.wrap[1]}{_suffix(span, piece)}", ""
         delimiter = MARKDOWN_DELIMITERS.get(span.kind)
         if delimiter is not None and self._can_delimit(piece, inner, delimiter, touches_star):
             return f"{delimiter}{inner}{delimiter}", delimiter
@@ -428,9 +474,15 @@ class _MarkdownWriter:
 
 def _replacement(span: _Span, piece: _Piece) -> str:
     """The replacement of an edge span, written by its first piece only: a
-    span split at a crossing mark replaces its covered text once."""
+    span split at a crossing mark replaces its covered text once. The
+    span's bounds are cuts (``written_span``), so a first piece exists."""
     assert span.replace is not None
     return span.replace if piece.start == span.start else ""
+
+
+def _suffix(span: _Span, piece: _Piece) -> str:
+    """The suffix of an edge span, written by its last piece only."""
+    return span.suffix if span.suffix is not None and piece.end == span.end else ""
 
 
 def _extends_replacement(previous: tuple[_Piece, str], chunk: str) -> bool:
