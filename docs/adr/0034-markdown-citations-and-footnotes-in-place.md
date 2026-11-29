@@ -51,12 +51,15 @@ note is about ("the note").
 2. **Citations link to their entry.** A `cites` edge with a usable
    `text_span` whose label resolves to a bibliography entry is written
    `[text](#anchor)` over the text it spans, as a reference is. The
-   bibliography item of every entry a citation names opens with
-   `<a id="anchor"></a>`, where the anchor is `markdown_anchor(label)`.
-   Labels are unique across nodes and pool entries (spec §2), and
-   `markdown_anchor` is injective, so an entry's anchor never meets a
-   node's. Only an entry that a citation links to in place gets an anchor,
-   so every anchor is linked to, and every link lands.
+   bibliography item of an entry that a citation in the body or the notes
+   links to in place opens with `<a id="anchor"></a>`, where the anchor is
+   `markdown_anchor(label)`; no other entry gets one. A citation inside an
+   entry's own text links only to an entry that has its anchor. So every
+   anchor is linked to, and every link lands. Labels are unique across
+   nodes and pool entries (spec §2), and `markdown_anchor` is injective,
+   so an entry's anchor never meets a node's. A citation written in place
+   keeps its printed words and drops its `supplement`, which the printed
+   words already carry.
 3. **Two citation forms.** In place, a citation is the link of decision 2
    over its printed words, whatever its `form`. A citation that cannot be
    placed (no span, inside an atom, losing to an overlapping edge, a
@@ -69,11 +72,18 @@ note is about ("the note").
    used for links and references. Edges never nest: of two overlapping
    edges, the outer or first one wins, and the other goes to the marker
    line. No edge is placed inside a `code` or `math` atom. The inline layer
-   gains a replacement form: an edge wrap may return one string in place
-   of the covered text. That string is written once even where a crossing
-   mark splits the span. Under `escape`, a `(` or `:` right after a piece
-   ending in `]` is escaped, so `[^1](…)` never reads as a link and
-   `[^1]:` at the start of a line never reads as a definition.
+   gains two forms for this: an edge wrap may return one string in place
+   of the covered text, or an `EdgeSuffix` written after it. Either is
+   written exactly once, even where a crossing mark splits the span, over
+   `written_span`: the span moved out of any `code` or `math` atom it
+   starts or ends inside (the atom stays whole) and trimmed of the
+   whitespace around it. The printed-mark test of decision 1 judges that
+   same text, so `" 1"` is a mark. A span left empty (wholly inside an
+   atom) is not written, and its edge goes to the marker line: an edge is
+   recorded as written only when it was. Under `escape`, a `(` or `:`
+   right after a piece ending in `]` is escaped, so `[^1](…)` never reads
+   as a link and `[^1]:` at the start of a line never reads as a
+   definition.
 5. **Who writes them.** The converter hands the renderer the bibliography
    and footnote labels with the reference targets, one set per family
    (`providing_ref_targets(targets, citations=…, footnotes=…)`). A label

@@ -381,3 +381,52 @@ def test_words_under_a_footnote_span_resolve_in_a_conversion() -> None:
                        footnotes=[_note("a")]))
     assert _footnote_refs(md) == ["a"]
     assert _links(md) == []
+
+
+# -- review round 1 -------------------------------------------------------
+
+
+def test_a_footnote_over_words_split_by_a_mark_is_written_once() -> None:
+    from cnd.core.text import Mark
+
+    text = rt("see the note, after", marks=[Mark(start=0, end=8, kind="strong")],
+              footnotes=[FootnoteRef(label="a", text_span=[4, 12])])
+    md = _convert(_cnd([para(text)], footnotes=[_note("a")]))
+    assert "**see the** note[^a], after" in md
+    assert _footnote_refs(md) == ["a"]
+
+
+def test_a_mark_whose_span_starts_inside_code_is_not_lost() -> None:
+    from cnd.core.text import Mark
+
+    text = rt("ab 11 tail", marks=[Mark(start=0, end=4, kind="code")],
+              footnotes=[FootnoteRef(label="a", text_span=[3, 5])])
+    md = _convert(_cnd([para(text)], footnotes=[_note("a")]))
+    assert _body(md).startswith("`ab 1`[^a] tail\n\n## Footnotes")
+    assert _footnote_refs(md) == ["a"]
+
+
+def test_a_mark_wholly_inside_code_goes_to_the_marker_line() -> None:
+    from cnd.core.text import Mark
+
+    text = rt("ab 11 tail", marks=[Mark(start=0, end=5, kind="code")],
+              footnotes=[FootnoteRef(label="a", text_span=[3, 5])])
+    md = _convert(_cnd([para(text)], footnotes=[_note("a")]))
+    assert _body(md).startswith("`ab 11` tail\n[^a]\n\n")
+    assert _footnote_refs(md) == ["a"]
+
+
+def test_a_mark_with_surrounding_whitespace_is_a_printed_mark() -> None:
+    text = rt("rose 1.", footnotes=[FootnoteRef(label="fn", text_span=[4, 6])])
+    with providing_ref_targets(set(), footnotes={"fn"}):
+        assert MarkdownRenderer(escape=True).render_text(text) == "rose [^fn]."
+
+
+def test_a_citation_in_the_bibliography_links_only_to_an_anchored_entry() -> None:
+    entry_a = BibEntry(id=uuid4(), label="a", formatted=rt(
+        "A. Reprinted in B.", cites=[CiteRef(label="b", text_span=[16, 17])]))
+    entry_b = _entry("b")
+    text = rt("Selon A.", cites=[CiteRef(label="a", text_span=[6, 7]), CiteRef(label="b")])
+    md = _convert(_cnd([para(text)], bibliography=[entry_a, entry_b]))
+    assert "- <a id=\"a\"></a>**a** — A. Reprinted in B." in md
+    _assert_every_link_lands(md)

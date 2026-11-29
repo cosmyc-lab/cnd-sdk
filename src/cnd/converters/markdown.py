@@ -186,8 +186,9 @@ class MarkdownConverter(CndConverter):
       Their relative order is preserved.
     - A footnote's printed mark, which ``[^label]`` replaces (a GFM
       reader numbers it again).
-    - ``CiteRef.form`` — a citation in place keeps its printed words,
-      whatever their form; on the marker line only the ``none`` (silent
+    - ``CiteRef.form`` and ``CiteRef.supplement`` of a citation written
+      in place: it keeps its printed words, which carry both; on the
+      marker line only the ``none`` (silent
       citation) and prose-vs-bracketed distinctions survive, and
       ``full``, ``author`` and ``year`` collapse into their neighbours.
     - ``state_metadata`` on every node, and ``NodeLocation.page``:
@@ -268,19 +269,25 @@ class MarkdownConverter(CndConverter):
         with recording_written_links(), providing_ref_targets(
             targets, citations=citations, footnotes=notes
         ):
-            return self._convert(cnd, targets)
+            return self._convert(cnd, targets, notes)
 
-    def _convert(self, cnd: Cnd, targets: frozenset[str] = frozenset()) -> ConversionResult:
+    def _convert(
+        self,
+        cnd: Cnd,
+        targets: frozenset[str] = frozenset(),
+        notes: frozenset[str] = frozenset(),
+    ) -> ConversionResult:
         warnings: list[str] = []
         # The labels of the citations the renderer links in place, gathered
         # block by block: the bibliography anchors exactly these entries.
         cited: set[str] = set()
-        sections = [
-            self._front_matter(cnd),
-            self._body(cnd, warnings, targets, cited),
-            self._footnotes_section(cnd, warnings, targets, cited),
-            self._bibliography_section(cnd, warnings, cited),
-        ]
+        body = self._body(cnd, warnings, targets, cited)
+        footnotes = self._footnotes_section(cnd, warnings, targets, cited)
+        # A citation inside an entry's own text links only to an entry
+        # that has its anchor: the ones the body and the notes link to.
+        with providing_ref_targets(targets, citations=cited, footnotes=notes):
+            bibliography = self._bibliography_section(cnd, warnings, cited)
+        sections = [self._front_matter(cnd), body, footnotes, bibliography]
         text = "\n\n".join(section for section in sections if section)
         return ConversionResult(text=text + "\n", warnings=tuple(warnings))
 

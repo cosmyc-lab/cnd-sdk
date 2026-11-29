@@ -23,7 +23,10 @@ a citation that has a span.
   converter also hands over the bibliography and footnote labels it writes
   an anchor or a definition for.
 - An `edge_wrap` (`cnd.core.inline`) may return one string, which replaces
-  the text the edge covers, written once even where a mark splits the span.
+  the text the edge covers, or a `cnd.core.inline.EdgeSuffix`, written after
+  it. Either is written once, even where a mark splits the span, over
+  `cnd.core.inline.written_span(text, span)`: the span out of any `code` or
+  `math` atom and without the whitespace around it.
 - `cnd.core.render.markdown_anchor(label)`: the anchor id for a label,
   `[A-Za-z0-9._:-]` kept, everything else percent-encoded as UTF-8; a link
   to it is `#` plus the same string.
