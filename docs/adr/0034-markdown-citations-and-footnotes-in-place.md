@@ -77,8 +77,10 @@ note is about ("the note").
    written exactly once, even where a crossing mark splits the span, over
    `written_span`: the span moved out of any `code` or `math` atom it
    starts or ends inside (the atom stays whole) and trimmed of the
-   whitespace around it. The printed-mark test of decision 1 judges that
-   same text, so `" 1"` is a mark. A span left empty (wholly inside an
+   whitespace around it, a trim that never steps into an atom. The
+   printed-mark test of decision 1 judges that same text, so `" 1"` is a
+   mark; a span that holds a `code` or `math` mark is words, so verbatim
+   text is never replaced. A span left empty (wholly inside an
    atom) is not written, and its edge goes to the marker line: an edge is
    recorded as written only when it was. Under `escape`, a `(` or `:`
    right after a piece ending in `]` is escaped, so `[^1](…)` never reads

@@ -76,7 +76,15 @@ from cnd.core.nodes import (
     TableNode,
     TermsNode,
 )
-from cnd.core.text import CiteRef, Edge, FootnoteRef, LinkRef, NodeRef, RichText
+from cnd.core.text import (
+    ATOMIC_MARK_KINDS,
+    CiteRef,
+    Edge,
+    FootnoteRef,
+    LinkRef,
+    NodeRef,
+    RichText,
+)
 from cnd.core.urls import allowed_link_schemes, is_safe_image_source, is_safe_url
 
 __all__ = [
@@ -375,11 +383,14 @@ def providing_ref_targets(
 def _is_printed_mark(covered: str, label: str) -> bool:
     """Whether ``covered``, the text a footnote reference would replace
     (``cnd.core.inline.written_span``: out of any atom, without the
-    whitespace around it), is the printed mark rather than words: it equals the footnote's label, or it
-    holds no letter and is made only of digits, other numbers (``¹``),
-    punctuation and symbols (``*``, ``†``, ``(1)``) and superscript
-    characters (``ᵃ``). Markdown output replaces a printed mark with
-    ``[^label]`` and writes ``[^label]`` after words (docs/adr/0034)."""
+    whitespace around it), is the printed mark rather than words: it
+    equals the footnote's label, or it holds no letter and is made only
+    of digits, other numbers (``¹``), punctuation and symbols (``*``,
+    ``†``, ``(1)``) and superscript characters (``ᵃ``). Markdown output
+    replaces a printed mark with ``[^label]`` and writes ``[^label]``
+    after words (docs/adr/0034). The caller treats a span that holds a
+    ``code`` or ``math`` mark as words, whatever its text: verbatim
+    content is never replaced."""
     if not covered:
         return False
     if covered == label:
@@ -470,7 +481,8 @@ class MarkdownRenderer(NodeRenderer):
     (``cnd.core.inline.EdgeSuffix``). Either is written once, even where a
     mark splits the span, over ``cnd.core.inline.written_span`` (out of any
     atom, without surrounding whitespace); a span wholly inside an atom is
-    not written and goes to the marker line. The label goes
+    not written and goes to the marker line, and one that holds a ``code``
+    or ``math`` mark counts as words, so verbatim text is never replaced. The label goes
     through ``markdown_label``, as the definition's does. A ``(`` or ``:``
     right after it is escaped, so it never becomes a link or a
     definition. Each family links only to
@@ -559,7 +571,16 @@ class MarkdownRenderer(NodeRenderer):
                 bounds = written_span(text, edge.text_span)
                 if bounds is None:
                     return None
-                if _is_printed_mark(text.value[bounds[0] : bounds[1]], edge.label):
+                holds_atom = any(
+                    mark.kind in ATOMIC_MARK_KINDS
+                    and bounds[0] <= mark.start
+                    and mark.end <= bounds[1]
+                    for mark in text.marks
+                )
+                if not holds_atom and _is_printed_mark(
+                    text.value[bounds[0] : bounds[1]], edge.label
+                ):
+                    # A mark is replaced; code or math is never a mark.
                     return note
                 # Words, not a mark: they stay, and the reference follows.
                 return EdgeSuffix(note)

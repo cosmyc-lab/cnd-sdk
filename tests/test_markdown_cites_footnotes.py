@@ -430,3 +430,74 @@ def test_a_citation_in_the_bibliography_links_only_to_an_anchored_entry() -> Non
     md = _convert(_cnd([para(text)], bibliography=[entry_a, entry_b]))
     assert "- <a id=\"a\"></a>**a** — A. Reprinted in B." in md
     _assert_every_link_lands(md)
+
+
+# -- review round 2 -------------------------------------------------------
+
+
+def _render_noted(text: RichText, labels: set[str]) -> tuple[str, list]:
+    with providing_ref_targets(set(), footnotes=labels):
+        with recording_written_links() as written:
+            out = MarkdownRenderer(escape=True).render_text(text)
+    return out, written
+
+
+def test_the_trim_never_steps_into_a_code_mark_ending_in_space() -> None:
+    from cnd.core.text import Mark
+
+    text = rt("ab cd  z", marks=[Mark(start=3, end=6, kind="code")],
+              footnotes=[FootnoteRef(label="fn", text_span=[0, 7])])
+    out, written = _render_noted(text, {"fn"})
+    assert out == "ab `cd `[^fn] z"
+    assert written == text.footnotes
+
+
+def test_a_mark_never_replaces_a_code_mark() -> None:
+    """A span over code is words: the code and the text stay, and the
+    reference follows them once."""
+    from cnd.core.text import Mark
+
+    text = rt("x  12.", marks=[Mark(start=2, end=4, kind="code")],
+              footnotes=[FootnoteRef(label="fn", text_span=[1, 5])])
+    out, written = _render_noted(text, {"fn"})
+    assert out == "x ` 1`2[^fn]."
+    assert written == text.footnotes
+
+
+def test_every_footnote_recorded_as_written_appears_exactly_once() -> None:
+    """Seeded random texts, marks and spans: a footnote the record notes
+    is in the output exactly once, and one it does not note is absent."""
+    import random
+
+    from cnd.core.text import Mark
+
+    rng = random.Random(64)
+    alphabet = "ab 12*"
+    for _ in range(3000):
+        value = "".join(rng.choice(alphabet) for _ in range(rng.randint(1, 12)))
+        n = len(value)
+        marks = []
+        for _ in range(rng.randint(0, 3)):
+            start = rng.randint(0, n - 1)
+            end = rng.randint(start + 1, n)
+            marks.append(Mark(start=start, end=end,
+                              kind=rng.choice(["code", "math", "strong", "emph", "sup"])))
+        # Atoms never overlap one another in a valid text.
+        atoms: list[Mark] = []
+        for mark in marks:
+            if mark.kind in ("code", "math"):
+                if any(a.start < mark.end and mark.start < a.end for a in atoms):
+                    continue
+                atoms.append(mark)
+        marks = [m for m in marks if m.kind not in ("code", "math")] + atoms
+        notes = []
+        for k in range(rng.randint(1, 3)):
+            start = rng.randint(0, n)
+            end = rng.randint(start, n)
+            notes.append(FootnoteRef(label=f"f{k}", text_span=[start, end]))
+        text = rt(value, marks=marks, footnotes=notes)
+        out, written = _render_noted(text, {note.label for note in notes})
+        for note in notes:
+            expected = sum(1 for edge in written if edge is note)
+            assert expected <= 1
+            assert out.count(f"[^{note.label}]") == expected, (value, marks, notes, out)

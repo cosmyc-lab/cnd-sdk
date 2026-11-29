@@ -13,7 +13,8 @@ output always nests. A caller wraps the edges it can write in place and
 returns ``None`` for the others: the HTML renderer wraps the ``links``
 edges (the linked text becomes an ``<a>``); the Markdown renderer wraps
 links, references and citations, and replaces a footnote's printed mark
-with ``[^label]`` (or writes it after the words a footnote's span covers). Every other marker is appended after its block (see
+with ``[^label]`` (or writes it after the words a footnote's span
+covers). Every other marker is appended after its block (see
 ``cnd.converters.base``), so no edge cut that renders nothing splits a
 mark for no reason.
 
@@ -32,6 +33,7 @@ from cnd.core.markdown_escape import escape_block
 from cnd.core.text import ATOMIC_MARK_KINDS, Edge, Mark, RichText
 
 InlineDialect = Literal["markdown", "html", "plain"]
+
 
 @dataclass(frozen=True)
 class EdgeSuffix:
@@ -177,22 +179,26 @@ def written_span(text: RichText, span: "list[int] | None") -> tuple[int, int] | 
     """The part of ``span`` that a replacement or a suffix applies to:
     clamped to ``text.value``, moved out of any ``code`` or ``math`` atom
     its start or end falls inside (an atom stays whole), and trimmed of
-    the whitespace around it. ``None`` when nothing is left (a malformed
-    span, or one wholly inside an atom), so the edge is not written."""
+    the whitespace around it, never past an atom's edge. ``None`` when
+    nothing is left (a malformed span, or one wholly inside an atom), so
+    the edge is not written."""
     if not span or len(span) != 2:
         return None
     value = text.value
     start, end = max(span[0], 0), min(span[1], len(value))
-    for mark in text.marks:
-        if mark.kind not in ATOMIC_MARK_KINDS:
-            continue
-        if mark.start < start < mark.end:
-            start = mark.end
-        if mark.start < end < mark.end:
-            end = mark.start
-    while start < end and value[start].isspace():
+    atoms = [m for m in text.marks if m.kind in ATOMIC_MARK_KINDS and m.start < m.end]
+    for atom in atoms:
+        if atom.start < start < atom.end:
+            start = atom.end
+        if atom.start < end < atom.end:
+            end = atom.start
+    # The trim stops at an atom's edge: stepping past it would put the
+    # bound inside the atom, where no piece starts or ends.
+    atom_starts = {atom.start for atom in atoms}
+    atom_ends = {atom.end for atom in atoms}
+    while start < end and start not in atom_starts and value[start].isspace():
         start += 1
-    while start < end and value[end - 1].isspace():
+    while start < end and end not in atom_ends and value[end - 1].isspace():
         end -= 1
     return (start, end) if start < end else None
 
