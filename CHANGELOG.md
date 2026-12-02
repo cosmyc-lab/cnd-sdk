@@ -9,6 +9,8 @@ the minor version, fixes bump the patch version).
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-02
+
 The default Markdown conversion changes for every document with an internal
 reference that resolves to a node.
 
