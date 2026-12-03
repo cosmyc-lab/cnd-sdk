@@ -11,6 +11,12 @@ the minor version, fixes bump the patch version).
 
 ### Fixed
 
+- Markdown tables: a table whose header cells do not start at row 0 (only in
+  the first column, or a header row after data rows) no longer renders as
+  broken text; it is one GFM table with an empty header row ahead of the data,
+  and no cell is lost.
+- Markdown tables: a cell with `rowspan` or `colspan` greater than 1 now
+  repeats its text in every position it covers instead of leaving them blank.
 - Inline math is written between `$` only when its source is LaTeX; any
   other source (Typst, MathML...) is written as the readable linear text,
   as the block renderer already did. The HTML renderers follow the same
