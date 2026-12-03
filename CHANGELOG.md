@@ -9,11 +9,45 @@ the minor version, fixes bump the patch version).
 
 ## [Unreleased]
 
-The CND format stays **0.5.0**: no model, schema or hash change. The
-reconciliation algorithm moves to **matching v3** (docs/adr/0033).
+The CND format stays **0.5.0**. The specification now states rules it
+left implicit — closed objects, the heading level and cell coordinate
+minimums, the `text_span` shape, `heading_path` consistency and
+non-overlapping cells (spec §2, §5, §6.1, §6.3, §9) — and the schema and
+`validate()` enforce them. These are clarifications of the existing
+rules, but a CND that parsed before can now be refused: **breaking** for
+a producer that writes keys the format does not define, or any of the
+shapes below.
+
+The reconciliation algorithm moves to **matching v3** (docs/adr/0033),
+which changes no model, schema or hash.
 
 ### Changed
 
+- **A CND object refuses an unknown key.** Every model that reads CND JSON
+  (the CND, its metadata and source, nodes, list items, term items, cells,
+  rich text, marks, the four edge families, `numbering`, `location`, `raw`,
+  bibliography entries and footnotes) used to drop a key it did not know,
+  so a typo or a field from another version vanished on parse. It is now a
+  parse error, and the schema says `additionalProperties: false` on every
+  object. The free-form bags `state_metadata`, `BibEntry.fields` and
+  `doc.extra` still hold any key. The declaration inherits this inside the
+  value objects it shares with the CND (rich text, marks, edges, metadata),
+  where a stray key used to pass.
+- **Bounds in the schema**: a heading's `level` is 1 or more (no upper
+  bound: a source may nest deeper than six); a cell's `row` and `col` are
+  0 or more; an edge's `text_span` is exactly two offsets of 0 or more.
+  Each was a silent acceptance and is now a parse error; the declaration
+  refuses the same heading levels and cell coordinates.
+  `validate()` still reports a span past the end of its text, or with
+  `start` after `end`, as `text-span-out-of-bounds`.
+- **Two new `validate()` rules**:
+  - `heading-path-mismatch`: a heading's `heading_path` must be its
+    nearest enclosing heading's path plus one element (through lists,
+    cells and other containers; a footnote's headings start their own
+    path). What the element holds is not checked.
+  - `cell-overlap`: no two cells of a `table` or `layout` cover the same
+    position, spans included. The check compares rectangles, so a huge
+    span costs no more than a small one.
 - **Footnotes are matched on their content** when reconciling. A producer
   that labels notes with their display number renumbers every note after
   an insertion, and matching on the label paired each note with its
@@ -45,6 +79,30 @@ reconciliation algorithm moves to **matching v3** (docs/adr/0033).
 - `MATCHER_VERSION` is `"v3"`. `fixtures/matching.json` is regenerated as
   v3, its footnote vectors carry `old_label` and `matched_by`, and cases
   12 to 16 are added. `cnd diff --json` reports the same two pool fields.
+
+### Fixed
+
+- Markdown tables: a table whose header cells do not start at row 0 (only in
+  the first column, or a header row after data rows) no longer renders as
+  broken text; it is one GFM table with an empty header row ahead of the data,
+  and no cell is lost.
+- Markdown tables: a cell with `rowspan` or `colspan` greater than 1 now
+  repeats its text in every position it covers instead of leaving them blank.
+- Inline math is written between `$` only when its source is LaTeX; any
+  other source (Typst, MathML...) is written as the readable linear text,
+  as the block renderer already did. The HTML renderers follow the same
+  rule, inline and block. A `$` inside written math is escaped, and a `$`
+  in escaped prose is too, so `$5 and then $10` is never read as a formula.
+- A mark that crosses a blank line is closed and reopened in each paragraph
+  instead of leaving literal `**` in two of them.
+- A heading whose text holds a line break is written on one line, and a
+  heading level above 6 is written as level 6.
+- The default figure placeholder keeps the text of a figure's non-table
+  content (a listing's code and paragraphs) in its `summary`.
+- `fixtures/structured.cnd`: the "Paramètre" header cell spanned two
+  columns over the "Valeur" cell beside it. It now spans one, and
+  `fixtures/hashes.json` is regenerated (the table's node hash and the
+  document's content hash change).
 
 ## [0.11.0] - 2026-12-02
 
