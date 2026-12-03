@@ -9,16 +9,23 @@ the minor version, fixes bump the patch version).
 
 ## [Unreleased]
 
-The default Markdown conversion changes for every document with an internal
-reference that resolves to a node, and for every document with a footnote or
-a citation that has a span.
+The CND format stays **0.5.0**. The specification now states rules it
+left implicit — closed objects, the heading level and cell coordinate
+minimums, the `text_span` shape, `heading_path` consistency and
+non-overlapping cells (spec §2, §5, §6.1, §6.3, §9) — and the schema and
+`validate()` enforce them. These are clarifications of the existing
+rules, but a CND that parsed before can now be refused: **breaking** for
+a producer that writes keys the format does not define, or any of the
+shapes below.
+
+The reconciliation algorithm moves to **matching v3** (docs/adr/0033),
+which changes no model, schema or hash.
+
+The default Markdown conversion also changes for every document with a
+footnote or a citation that has a span (docs/adr/0034).
 
 ### Added
 
-- `MarkdownRenderer(ref_targets=...)`: the labels a renderer used on its own
-  links a `refs` edge to. It needs `escape` and refuses `text_only`.
-- `cnd.core.render.providing_ref_targets`: a converter hands a renderer its
-  reference targets for one conversion without changing the renderer.
 - `providing_ref_targets(targets, citations=..., footnotes=...)`: a
   converter also hands over the bibliography and footnote labels it writes
   an anchor or a definition for.
@@ -27,6 +34,119 @@ a citation that has a span.
   it. Either is written once, even where a mark splits the span, over
   `cnd.core.inline.written_span(text, span)`: the span out of any `code` or
   `math` atom and without the whitespace around it.
+
+### Changed
+
+- **A CND object refuses an unknown key.** Every model that reads CND JSON
+  (the CND, its metadata and source, nodes, list items, term items, cells,
+  rich text, marks, the four edge families, `numbering`, `location`, `raw`,
+  bibliography entries and footnotes) used to drop a key it did not know,
+  so a typo or a field from another version vanished on parse. It is now a
+  parse error, and the schema says `additionalProperties: false` on every
+  object. The free-form bags `state_metadata`, `BibEntry.fields` and
+  `doc.extra` still hold any key. The declaration inherits this inside the
+  value objects it shares with the CND (rich text, marks, edges, metadata),
+  where a stray key used to pass.
+- **Bounds in the schema**: a heading's `level` is 1 or more (no upper
+  bound: a source may nest deeper than six); a cell's `row` and `col` are
+  0 or more; an edge's `text_span` is exactly two offsets of 0 or more.
+  Each was a silent acceptance and is now a parse error; the declaration
+  refuses the same heading levels and cell coordinates.
+  `validate()` still reports a span past the end of its text, or with
+  `start` after `end`, as `text-span-out-of-bounds`.
+- **Two new `validate()` rules**:
+  - `heading-path-mismatch`: a heading's `heading_path` must be its
+    nearest enclosing heading's path plus one element (through lists,
+    cells and other containers; a footnote's headings start their own
+    path). What the element holds is not checked.
+  - `cell-overlap`: no two cells of a `table` or `layout` cover the same
+    position, spans included. The check compares rectangles, so a huge
+    span costs no more than a small one.
+- **Footnotes are matched on their content** when reconciling. A producer
+  that labels notes with their display number renumbers every note after
+  an insertion, and matching on the label paired each note with its
+  neighbour's id while the diff said `unchanged`. The footnote pool is now
+  matched first: same content and label, then same content (the label
+  breaking ties among identical notes), then same label (an edited note).
+  A note's content is matched inside the note it was paired with, so a
+  renumbered note's content stays `unchanged` and keeps its ids. A
+  renumbered note with the same content is `unchanged` in the pool diff;
+  a note whose content was edited is `changed`. The bibliography still
+  matches on its citation key.
+- **`moved` reports real moves only**: a matched node whose hash is equal
+  is `moved` when it was re-parented (including a change of item or cell
+  inside a list or table that kept its shape) or reordered relative to
+  its matched siblings (outside a longest increasing run of their old
+  order). A node merely shifted by an insertion or removal before it is
+  `unchanged`; before, every node after an insertion was `moved`.
+- `reconcile(..., only_exact=True)` inherits a pool entry's id only when
+  its label agrees, since pairing a footnote on its content is a
+  heuristic among identical notes.
+- **Breaking (pre-1.0):** `PoolMatching.matches` holds `PoolMatch(old,
+  new, matched_by)` objects instead of `(old, new)` pairs; `PoolEntry`
+  gains a required `content` (a matching key, not a content hash) and
+  `PoolChange` gains `matched_by`. `match_nodes` accepts the footnote
+  pool matching (`footnotes=`), so a caller that also uses it computes it
+  once. `match_nodes` and `diff` align the new side's
+  footnote paths on the pool matching (`align_footnote_paths`); the
+  content of an unmatched note sits under `"new-footnotes"`.
+- `MATCHER_VERSION` is `"v3"`. `fixtures/matching.json` is regenerated as
+  v3, its footnote vectors carry `old_label` and `matched_by`, and cases
+  12 to 16 are added. `cnd diff --json` reports the same two pool fields.
+- **Markdown output writes footnotes and citations where their marks are**
+  (docs/adr/0034). A footnote edge with a usable span is written `[^label]`
+  at its span (the label encoded by `markdown_label`, as its definition's
+  is). When the span covers the printed mark (the label itself, or digits,
+  punctuation, symbols and superscript characters with no letter), the
+  reference replaces it: "Second item.1" becomes `Second item.[^1]`
+  instead of keeping the "1" and adding `[^1]` after the block. Over words,
+  the words stay and the reference follows them (`the note[^fn]`). A
+  citation with a usable span links its printed words to its bibliography
+  entry, `[Smith et al.](#smith2024)`, and that entry opens with
+  `<a id="smith2024"></a>`. A citation that cannot be placed keeps its
+  pandoc marker (`[@label]`, `@label`) on the marker line, unchanged. A
+  text-only conversion writes footnotes in place and keeps every citation
+  in pandoc notation.
+- `cnd.core.render.recording_written_links` also records the citations and
+  footnotes a renderer writes in place.
+- `markdown_label` moves to `cnd.core.markdown_escape`;
+  `cnd.converters.markdown` still exports it.
+
+### Fixed
+
+- Markdown tables: a table whose header cells do not start at row 0 (only in
+  the first column, or a header row after data rows) no longer renders as
+  broken text; it is one GFM table with an empty header row ahead of the data,
+  and no cell is lost.
+- Markdown tables: a cell with `rowspan` or `colspan` greater than 1 now
+  repeats its text in every position it covers instead of leaving them blank.
+- Inline math is written between `$` only when its source is LaTeX; any
+  other source (Typst, MathML...) is written as the readable linear text,
+  as the block renderer already did. The HTML renderers follow the same
+  rule, inline and block. A `$` inside written math is escaped, and a `$`
+  in escaped prose is too, so `$5 and then $10` is never read as a formula.
+- A mark that crosses a blank line is closed and reopened in each paragraph
+  instead of leaving literal `**` in two of them.
+- A heading whose text holds a line break is written on one line, and a
+  heading level above 6 is written as level 6.
+- The default figure placeholder keeps the text of a figure's non-table
+  content (a listing's code and paragraphs) in its `summary`.
+- `fixtures/structured.cnd`: the "Paramètre" header cell spanned two
+  columns over the "Valeur" cell beside it. It now spans one, and
+  `fixtures/hashes.json` is regenerated (the table's node hash and the
+  document's content hash change).
+
+## [0.11.0] - 2026-12-02
+
+The default Markdown conversion changes for every document with an internal
+reference that resolves to a node.
+
+### Added
+
+- `MarkdownRenderer(ref_targets=...)`: the labels a renderer used on its own
+  links a `refs` edge to. It needs `escape` and refuses `text_only`.
+- `cnd.core.render.providing_ref_targets`: a converter hands a renderer its
+  reference targets for one conversion without changing the renderer.
 - `cnd.core.render.markdown_anchor(label)`: the anchor id for a label,
   `[A-Za-z0-9._:-]` kept, everything else percent-encoded as UTF-8; a link
   to it is `#` plus the same string.
@@ -43,26 +163,10 @@ a citation that has a span.
   it off. An injected renderer gets the same anchors; one that does not
   escape free text leaves every reference on the marker line as
   `[label](#anchor)`. A text-only conversion writes no anchor and keeps
-  every reference as `[label]` on the marker line.
-- **Markdown output writes footnotes and citations where their marks are**
-  (docs/adr/0034). A footnote edge with a usable span is written `[^label]`
-  at its span (the label encoded by `markdown_label`, as its definition's
-  is). When the span covers the printed mark (the label itself, or digits,
-  punctuation, symbols and superscript characters with no letter), the
-  reference replaces it: "Second item.1" becomes `Second item.[^1]`
-  instead of keeping the "1" and adding `[^1]` after the block. Over words,
-  the words stay and the reference follows them (`the note[^fn]`). A
-  citation with a usable span links its printed words to its bibliography
-  entry, `[Smith et al.](#smith2024)`, and that entry opens with
-  `<a id="smith2024"></a>`. A citation that cannot be placed keeps its
-  pandoc marker (`[@label]`, `@label`) on the marker line, unchanged. A
-  text-only conversion writes footnotes in place and keeps every citation
-  in pandoc notation.
+  every reference as `[label]` on the marker line. Footnotes and citations
+  are unchanged.
 - `cnd.core.render.recording_written_links` also records the `refs` edges a
-  renderer writes inline as links to anchors, and the citations and
-  footnotes it writes in place.
-- `markdown_label` moves to `cnd.core.markdown_escape`;
-  `cnd.converters.markdown` still exports it.
+  renderer writes inline as links to anchors.
 
 ## [0.10.0] - 2026-11-05
 

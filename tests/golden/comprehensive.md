@@ -32,10 +32,10 @@ La fréquence d'échantillonnage nominale est de 10 Hz pour les boucles rapides.
 
 <a id="tab-plages-mesure"></a>
 
-| Capteur |  | Plage |
+| Capteur | Capteur | Plage |
 | --- | --- | --- |
 | Pression | PT-101 | 0–16 bar |
-|  | PT-102 | 0–25 bar |
+| Pression | PT-102 | 0–25 bar |
 | Débit | FT-201 | 0–500 L/min |
 
 *Table 1: Plages de mesure des capteurs de terrain.*
@@ -67,7 +67,7 @@ Le délai d'acquittement maximal est défini par la politique site. Consulter la
 
 <a id="tab-delais-alarmes"></a>
 
-| Niveau |  | Délai max |
+| Niveau | Niveau | Délai max |
 | --- | --- | --- |
 | Info | — | 24 h |
 | Critique | P1 | 5 min |
