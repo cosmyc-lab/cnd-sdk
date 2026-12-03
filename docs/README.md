@@ -39,8 +39,9 @@ conventions.
 | [0029](adr/0029-matching-v2.md) | Matching v2 — the full walk, spec §8 paths and container keys | accepted, extends 0018; footnote keying superseded by 0033 |
 | [0030](adr/0030-typst-authoring-markers.md) | Typst authoring markers — labelled metadata and a code-title state key | accepted, extends 0023 |
 | [0031](adr/0031-markdown-links-where-their-words-are.md) | Markdown writes a hyperlink where its words are, and a caller may allow its own schemes | accepted, extended by 0032 (which replaces its decision 4 for `refs`) |
-| [0032](adr/0032-markdown-internal-references-link-to-anchors.md) | Markdown output keeps internal references navigable — references link to anchors | accepted, extends 0031 |
+| [0032](adr/0032-markdown-internal-references-link-to-anchors.md) | Markdown output keeps internal references navigable — references link to anchors | accepted, extends 0031; its decision 5 replaced by 0034 |
 | [0033](adr/0033-matching-v3.md) | Matching v3 — footnotes matched on their content, `moved` for real moves only | accepted, extends 0018, supersedes parts of 0018 and 0029 |
+| [0034](adr/0034-markdown-citations-and-footnotes-in-place.md) | Markdown writes citations and footnotes where their marks are | accepted, extends 0032 (replaces its decision 5) |
 
 ## Proposals (docs/proposals/)
 

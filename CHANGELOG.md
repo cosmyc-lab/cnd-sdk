@@ -21,6 +21,20 @@ shapes below.
 The reconciliation algorithm moves to **matching v3** (docs/adr/0033),
 which changes no model, schema or hash.
 
+The default Markdown conversion also changes for every document with a
+footnote or a citation that has a span (docs/adr/0034).
+
+### Added
+
+- `providing_ref_targets(targets, citations=..., footnotes=...)`: a
+  converter also hands over the bibliography and footnote labels it writes
+  an anchor or a definition for.
+- An `edge_wrap` (`cnd.core.inline`) may return one string, which replaces
+  the text the edge covers, or a `cnd.core.inline.EdgeSuffix`, written after
+  it. Either is written once, even where a mark splits the span, over
+  `cnd.core.inline.written_span(text, span)`: the span out of any `code` or
+  `math` atom and without the whitespace around it.
+
 ### Changed
 
 - **A CND object refuses an unknown key.** Every model that reads CND JSON
@@ -79,6 +93,24 @@ which changes no model, schema or hash.
 - `MATCHER_VERSION` is `"v3"`. `fixtures/matching.json` is regenerated as
   v3, its footnote vectors carry `old_label` and `matched_by`, and cases
   12 to 16 are added. `cnd diff --json` reports the same two pool fields.
+- **Markdown output writes footnotes and citations where their marks are**
+  (docs/adr/0034). A footnote edge with a usable span is written `[^label]`
+  at its span (the label encoded by `markdown_label`, as its definition's
+  is). When the span covers the printed mark (the label itself, or digits,
+  punctuation, symbols and superscript characters with no letter), the
+  reference replaces it: "Second item.1" becomes `Second item.[^1]`
+  instead of keeping the "1" and adding `[^1]` after the block. Over words,
+  the words stay and the reference follows them (`the note[^fn]`). A
+  citation with a usable span links its printed words to its bibliography
+  entry, `[Smith et al.](#smith2024)`, and that entry opens with
+  `<a id="smith2024"></a>`. A citation that cannot be placed keeps its
+  pandoc marker (`[@label]`, `@label`) on the marker line, unchanged. A
+  text-only conversion writes footnotes in place and keeps every citation
+  in pandoc notation.
+- `cnd.core.render.recording_written_links` also records the citations and
+  footnotes a renderer writes in place.
+- `markdown_label` moves to `cnd.core.markdown_escape`;
+  `cnd.converters.markdown` still exports it.
 
 ### Fixed
 

@@ -6,8 +6,14 @@ from markdown_it import MarkdownIt
 
 from factories import rt
 
-from cnd.core.inline import concat_texts, render_inline, with_whole_mark, wrapped_edges
-from cnd.core.text import LinkRef, Mark, NodeRef, RawSource
+from cnd.core.inline import (
+    EdgeSuffix,
+    concat_texts,
+    render_inline,
+    with_whole_mark,
+    wrapped_edges,
+)
+from cnd.core.text import FootnoteRef, LinkRef, Mark, NodeRef, RawSource
 
 
 def m(start: int, end: int, kind: str, **kw) -> Mark:
@@ -255,6 +261,102 @@ class TestEdges:
             '<a href="u">ab</a><code>cde</code>f'
         )
         assert wrapped_edges(text, self._anchor) == [link]
+
+
+class TestEdgeReplacement:
+    """An ``edge_wrap`` that returns one string replaces the covered text
+    (a footnote's printed mark becomes ``[^label]``)."""
+
+    @staticmethod
+    def _note(edge) -> str:
+        return f"[^{edge.label}]"
+
+    def test_the_covered_text_is_replaced(self) -> None:
+        text = rt("Second item.1", footnotes=[FootnoteRef(label="1", text_span=[12, 13])])
+        assert md(text, escape=True, edge_wrap=self._note) == "Second item.[^1]"
+        assert render_inline(text, "html", edge_wrap=self._note) == "Second item.[^1]"
+        assert wrapped_edges(text, self._note, "markdown") == text.footnotes
+
+    def test_a_mark_inside_the_replaced_text_goes_with_it(self) -> None:
+        text = rt(
+            "word1 more", marks=[m(4, 5, "sup")],
+            footnotes=[FootnoteRef(label="1", text_span=[4, 5])],
+        )
+        assert md(text, escape=True, edge_wrap=self._note) == "word[^1] more"
+
+    def test_a_replacement_split_by_a_crossing_mark_is_written_once(self) -> None:
+        text = rt(
+            "abcdefgh", marks=[m(0, 5, "strong")],
+            footnotes=[FootnoteRef(label="n", text_span=[3, 8])],
+        )
+        out = md(text, escape=True, edge_wrap=self._note)
+        assert out.count("[^n]") == 1
+        assert "d" not in out and "fgh" not in out
+        assert render_inline(text, "html", edge_wrap=self._note) == (
+            "<strong>abc[^n]</strong>"
+        )
+
+    @pytest.mark.parametrize("after", ["(see)", ": a gloss"])
+    def test_what_follows_cannot_extend_the_replacement(self, after) -> None:
+        """``[^1](see)`` would be a link and ``[^1]:`` at the start of a line
+        a footnote definition, so the next character is escaped."""
+        text = rt(f"1{after}", footnotes=[FootnoteRef(label="1", text_span=[0, 1])])
+        out = md(text, escape=True, edge_wrap=self._note)
+        assert out == f"[^1]\\{after}"
+
+    def test_a_replacement_starting_inside_an_atom_is_written_after_it(self) -> None:
+        """The atom keeps its text; what the span covers outside it is
+        replaced, and the edge is written exactly once."""
+        text = rt("ab 11 tail", marks=[m(0, 4, "code")],
+                  footnotes=[FootnoteRef(label="fn", text_span=[3, 5])])
+        assert md(text, escape=True, edge_wrap=self._note) == "`ab 1`[^fn] tail"
+        assert render_inline(text, "html", edge_wrap=self._note) == (
+            "<code>ab 1</code>[^fn] tail"
+        )
+        assert wrapped_edges(text, self._note, "markdown") == text.footnotes
+
+    def test_a_replacement_wholly_inside_an_atom_is_not_written(self) -> None:
+        text = rt("ab 11 tail", marks=[m(0, 5, "code")],
+                  footnotes=[FootnoteRef(label="fn", text_span=[3, 5])])
+        assert md(text, escape=True, edge_wrap=self._note) == "`ab 11` tail"
+        assert wrapped_edges(text, self._note, "markdown") == []
+
+    def test_a_replacement_leaves_surrounding_whitespace(self) -> None:
+        text = rt("rose 1 .", footnotes=[FootnoteRef(label="fn", text_span=[4, 6])])
+        assert md(text, escape=True, edge_wrap=self._note) == "rose [^fn] ."
+
+
+class TestEdgeSuffix:
+    """An ``edge_wrap`` that returns an ``EdgeSuffix`` keeps the covered
+    text and writes the suffix once, after the span (a footnote over
+    words)."""
+
+    @staticmethod
+    def _after(edge) -> EdgeSuffix:
+        return EdgeSuffix(f"[^{edge.label}]")
+
+    def test_the_suffix_follows_the_words(self) -> None:
+        text = rt("see the note, after", footnotes=[FootnoteRef(label="fn", text_span=[4, 12])])
+        assert md(text, escape=True, edge_wrap=self._after) == "see the note[^fn], after"
+        assert wrapped_edges(text, self._after, "markdown") == text.footnotes
+
+    def test_a_suffix_split_by_a_crossing_mark_is_written_once(self) -> None:
+        text = rt("see the note, after", marks=[m(0, 8, "strong")],
+                  footnotes=[FootnoteRef(label="fn", text_span=[4, 12])])
+        out = md(text, escape=True, edge_wrap=self._after)
+        assert out == "**see the** note[^fn], after"
+        assert render_inline(text, "html", edge_wrap=self._after) == (
+            "<strong>see the </strong>note[^fn], after"
+        )
+
+    def test_a_suffix_ending_inside_an_atom_is_written_before_it(self) -> None:
+        text = rt("note code", marks=[m(5, 9, "code")],
+                  footnotes=[FootnoteRef(label="fn", text_span=[0, 7])])
+        assert md(text, escape=True, edge_wrap=self._after) == "note[^fn] `code`"
+
+    def test_the_suffix_skips_trailing_whitespace(self) -> None:
+        text = rt("the note , after", footnotes=[FootnoteRef(label="fn", text_span=[0, 9])])
+        assert md(text, escape=True, edge_wrap=self._after) == "the note[^fn] , after"
 
 
 class TestComposition:

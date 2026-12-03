@@ -132,7 +132,7 @@ def test_pool_sections_present_when_pools_are() -> None:
     assert "## Footnotes" in text
     assert "[^fn-unit]: Toutes les valeurs" in text
     assert "## Bibliography" in text
-    assert "- **nguyen2023** — Nguyen, T. (2023)." in text
+    assert '- <a id="nguyen2023"></a>**nguyen2023** — Nguyen, T. (2023).' in text
 
 
 def test_pool_sections_absent_when_pools_are() -> None:
@@ -146,7 +146,7 @@ def test_pool_sections_use_pool_order() -> None:
     cnd = load("full_coverage")
     text = MarkdownConverter().convert(cnd).text
     labels = [entry.label for entry in cnd.bibliography]
-    positions = [text.index(f"- **{label}**") for label in labels]
+    positions = [text.index(f'- <a id="{label}"></a>**{label}**') for label in labels]
     assert positions == sorted(positions)
 
 
@@ -162,15 +162,21 @@ def test_section_titles_are_overridable() -> None:
 # -- markers ------------------------------------------------------------
 
 
-def test_markers_follow_text_span_order() -> None:
+def test_spanned_markers_are_written_in_text_order_in_place() -> None:
     text = MarkdownConverter().convert(load("full_coverage")).text
     lines = text.splitlines()
-    index = next(i for i, line in enumerate(lines) if line.startswith("[@durand2025, p. 42]"))
-    # spans: cites[4,11], footnotes[12,21], refs[48,65], cites[68,77];
-    # the spanned refs edge is written over its words (docs/adr/0032) and
-    # the span-less one sorts last (spec §8), as a link to its anchor.
-    assert lines[index] == "[@durand2025, p. 42] [^fn-unit] @durand2025 [fig-atom](#fig-atom)"
-    assert "[table des mesures](#tab-mesures)" in lines[index - 1]
+    index = lines.index("[fig-atom](#fig-atom)")
+    # spans: cites[4,11], footnotes[12,21], refs[48,65], cites[68,77]; every
+    # spanned edge is written over its words or in place of its mark
+    # (docs/adr/0032, 0034), and the span-less reference alone stays on the
+    # marker line, as a link to its anchor. The fixture's footnote span
+    # covers a word, not a printed mark, so the word stays and the
+    # reference follows it.
+    paragraph = lines[index - 1]
+    written = ["[mesures](#durand2025)", "nominales[^fn-unit]", "[table des mesures](#tab-mesures)",
+               "[la struct](#durand2025)"]
+    positions = [paragraph.index(part) for part in written]
+    assert positions == sorted(positions)
 
 
 def test_markdown_renders_a_links_marker_ordered_with_the_other_families() -> None:
@@ -210,10 +216,11 @@ def test_silent_citation_emits_no_marker() -> None:
     index = next(i for i, line in enumerate(lines) if line.startswith("[^fn-proto]"))
     # spans: refs[0,11], footnotes[7,12], links[16,22], cites[24,42],
     # cites[58,67], cites[69,77]; the fourth cites edge is form="none"
-    # (no marker), and the refs and links edges are written over their
-    # words in the paragraph (docs/adr/0031, 0032), so the marker line
-    # repeats neither.
-    assert lines[index] == "[^fn-proto] [@nguyen2023] @durand2025 @nguyen2023"
+    # (no marker). The refs, links and spanned cites edges are written over
+    # their words in the paragraph (docs/adr/0031, 0032, 0034); the
+    # footnote loses to the reference its span overlaps, so it alone stays
+    # on the marker line.
+    assert lines[index] == "[^fn-proto]"
     assert "[annexe](https://example.org/appendix/grid-raw)" in lines[index - 1]
     assert lines[index - 1].startswith("[Grille brut](#grid-layout)")
 

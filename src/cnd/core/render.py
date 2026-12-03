@@ -18,18 +18,33 @@ This module is part of the zero-dependency core — it must not import
 """
 
 import re
+import unicodedata
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
+from typing import NamedTuple
 
 try:  # Python >= 3.11
     from typing import assert_never
 except ImportError:  # pragma: no cover — Python 3.10, via pydantic's typing-extensions
     from typing_extensions import assert_never
 
-from cnd.core.inline import EdgeWrap, concat_texts, render_inline, with_whole_mark, wrapped_edges
-from cnd.core.markdown_escape import escape_block, escape_destination, escape_inline
+from cnd.core.inline import (
+    EdgeSuffix,
+    EdgeWrap,
+    concat_texts,
+    render_inline,
+    with_whole_mark,
+    wrapped_edges,
+    written_span,
+)
+from cnd.core.markdown_escape import (
+    escape_block,
+    escape_destination,
+    escape_inline,
+    markdown_label,
+)
 from cnd.core.node_text import (
     NodeTextMode,
     attr_value,
@@ -63,7 +78,15 @@ from cnd.core.nodes import (
     child_slots,
     texts_of,
 )
-from cnd.core.text import Edge, LinkRef, NodeRef, RichText
+from cnd.core.text import (
+    ATOMIC_MARK_KINDS,
+    CiteRef,
+    Edge,
+    FootnoteRef,
+    LinkRef,
+    NodeRef,
+    RichText,
+)
 from cnd.core.urls import allowed_link_schemes, is_safe_image_source, is_safe_url
 
 __all__ = [
@@ -278,21 +301,20 @@ _CLOSING_HASHES = re.compile(r"(?:^|(?<=[ \t]))(#+)[ \t]*$")
 _BLANK_LINE = re.compile(r"(?:\r\n|\r|\n)[ \t]*(?:\r\n|\r|\n)")
 _LINE_BREAK = re.compile(r"[\r\n]")
 
-_WRITTEN_LINKS: ContextVar[list[LinkRef | NodeRef] | None] = ContextVar(
-    "cnd_written_links", default=None
-)
+_WRITTEN_LINKS: ContextVar[list[Edge] | None] = ContextVar("cnd_written_links", default=None)
 
 
 @contextmanager
-def recording_written_links() -> Iterator[list[LinkRef | NodeRef]]:
-    """A list that collects every link a renderer writes inline while the
-    block is open, in the order written (a link written twice is there
-    twice): the ``links`` edges, and the ``refs`` edges written as links
-    to an anchor (``MarkdownRenderer``, given reference targets). A converter
-    renders one block inside it, then puts every other edge of the block
-    on the marker line. The record is per context (thread, task), so a
-    shared renderer stays safe."""
-    links: list[LinkRef | NodeRef] = []
+def recording_written_links() -> Iterator[list[Edge]]:
+    """A list that collects every edge a renderer writes in place while the
+    block is open, in the order written (an edge written twice is there
+    twice): the ``links`` edges, and, from a ``MarkdownRenderer`` given
+    targets, the ``refs`` and ``cites`` edges written as links to an
+    anchor and the ``footnotes`` edges written as ``[^label]``. A
+    converter renders one block inside it, then puts every other edge of
+    the block on the marker line. The record is per context (thread,
+    task), so a shared renderer stays safe."""
+    links: list[Edge] = []
     token = _WRITTEN_LINKS.set(links)
     try:
         yield links
@@ -305,7 +327,7 @@ def is_recording_links() -> bool:
     return _WRITTEN_LINKS.get() is not None
 
 
-def note_written_links(links: Iterable[LinkRef | NodeRef]) -> None:
+def note_written_links(links: Iterable[Edge]) -> None:
     """Add ``links`` to the open record; nothing when none is open. A
     renderer calls it for the links it has just written inline."""
     record = _WRITTEN_LINKS.get()
@@ -317,8 +339,10 @@ _ANCHOR_SAFE = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz01
 
 
 def markdown_anchor(label: str) -> str:
-    """The anchor id Markdown output writes for the node labelled
-    ``label``; a link to it is ``#`` followed by the same string.
+    """The anchor id Markdown output writes for the node or bibliography
+    entry labelled ``label``; a link to it is ``#`` followed by the same
+    string. Labels are unique across a CND, nodes and pool entries alike
+    (spec §2), so two targets never share an anchor.
 
     ASCII letters, digits and ``._:-`` stay as they are, every other
     character is percent-encoded as UTF-8 (``%`` included), so the id
@@ -336,21 +360,63 @@ def markdown_anchor(label: str) -> str:
     )
 
 
-_REF_TARGETS: ContextVar[frozenset[str] | None] = ContextVar("cnd_ref_targets", default=None)
+class _Targets(NamedTuple):
+    """The labels a renderer writes in place, one set per family."""
+
+    refs: frozenset[str]
+    cites: frozenset[str]
+    footnotes: frozenset[str]
+
+
+_NO_TARGETS = _Targets(frozenset(), frozenset(), frozenset())
+
+_REF_TARGETS: ContextVar[_Targets | None] = ContextVar("cnd_ref_targets", default=None)
 
 
 @contextmanager
-def providing_ref_targets(targets: Iterable[str]) -> Iterator[None]:
+def providing_ref_targets(
+    targets: Iterable[str],
+    *,
+    citations: Iterable[str] = (),
+    footnotes: Iterable[str] = (),
+) -> Iterator[None]:
     """While the block is open, a ``MarkdownRenderer`` that escapes free
-    text links the ``refs`` edges whose label is in ``targets``, in place
-    of the ``ref_targets`` it was built with. A converter opens
-    it for one conversion, with the labels it writes an anchor for, so a
-    renderer passed to it or shared between threads is never changed."""
-    token = _REF_TARGETS.set(frozenset(targets))
+    text writes in place the edges whose label is in the set of their
+    family: a ``refs`` edge whose label is in ``targets`` (in place of the
+    ``ref_targets`` it was built with) and a ``cites`` edge whose label is
+    in ``citations`` as links to the label's anchor, a ``footnotes`` edge
+    whose label is in ``footnotes`` as ``[^label]``. A converter opens it
+    for one conversion, with the labels it writes an anchor or a footnote
+    definition for, so a renderer passed to it or shared between threads
+    is never changed."""
+    token = _REF_TARGETS.set(
+        _Targets(frozenset(targets), frozenset(citations), frozenset(footnotes))
+    )
     try:
         yield
     finally:
         _REF_TARGETS.reset(token)
+
+
+def _is_printed_mark(covered: str, label: str) -> bool:
+    """Whether ``covered``, the text a footnote reference would replace
+    (``cnd.core.inline.written_span``: out of any atom, without the
+    whitespace around it), is the printed mark rather than words: it
+    equals the footnote's label, or it holds no letter and is made only
+    of digits, other numbers (``¹``), punctuation and symbols (``*``,
+    ``†``, ``(1)``) and superscript characters (``ᵃ``). Markdown output
+    replaces a printed mark with ``[^label]`` and writes ``[^label]``
+    after words (docs/adr/0034). The caller treats a span that holds a
+    ``code`` or ``math`` mark as words, whatever its text: verbatim
+    content is never replaced."""
+    if not covered:
+        return False
+    if covered == label:
+        return True
+    return all(
+        unicodedata.category(ch)[0] in "NPS" or unicodedata.decomposition(ch).startswith("<super>")
+        for ch in covered
+    )
 
 
 class MarkdownRenderer(NodeRenderer):
@@ -422,6 +488,24 @@ class MarkdownRenderer(NodeRenderer):
     under ``text_only`` there is no anchor to link to, so either writes the
     words plain, even while a converter provides targets. For the same
     reasons, ``ref_targets`` needs ``escape`` and refuses ``text_only``.
+
+    A converter may also provide citation and footnote targets
+    (``providing_ref_targets``; docs/adr/0034). A ``cites`` edge whose
+    label is a citation target is written as a link to its entry's
+    anchor, under the rules of a reference. A ``footnotes`` edge whose
+    label is a footnote target replaces the text its span covers with
+    ``[^label]`` when that text is the printed mark (``_is_printed_mark``),
+    and otherwise keeps the words and writes ``[^label]`` right after them
+    (``cnd.core.inline.EdgeSuffix``). Either is written once, even where a
+    mark splits the span, over ``cnd.core.inline.written_span`` (out of any
+    atom, without surrounding whitespace); a span wholly inside an atom is
+    not written and goes to the marker line, and one that holds a ``code``
+    or ``math`` mark counts as words, so verbatim text is never replaced. The label goes
+    through ``markdown_label``, as the definition's does. A ``(`` or ``:``
+    right after it is escaped, so it never becomes a link or a
+    definition. Each family links only to
+    the labels of its own set. Footnotes need ``escape`` but not HTML, so
+    ``text_only`` writes them in place too. The record notes both.
     """
 
     def __init__(
@@ -460,8 +544,8 @@ class MarkdownRenderer(NodeRenderer):
         """``text`` in Markdown, its links written inline under ``links``.
         ``single_line`` leaves out a link whose words cross a line break
         (a heading ends at one)."""
-        targets = self._ref_targets()
-        if not self.links and not targets:
+        targets = self._targets()
+        if not self.links and targets == _NO_TARGETS:
             return render_inline(text, "markdown", escape=self.escape, text_only=self.text_only)
         wrap = self._link_wrap_for(text, single_line, targets)
         rendered = render_inline(
@@ -469,36 +553,65 @@ class MarkdownRenderer(NodeRenderer):
         )
         if is_recording_links():
             note_written_links(
-                edge
-                for edge in wrapped_edges(text, wrap, "markdown", text_only=self.text_only)
-                if isinstance(edge, (LinkRef, NodeRef))
+                wrapped_edges(text, wrap, "markdown", text_only=self.text_only)
             )
         return rendered
 
-    def _ref_targets(self) -> frozenset[str]:
-        """The labels a ``refs`` edge links to: the ones a converter
-        provides, else ``ref_targets``; none without ``escape`` or under
-        ``text_only``."""
-        if not self.escape or self.text_only:
-            return frozenset()
+    def _targets(self) -> _Targets:
+        """The labels written in place, per family: the ones a converter
+        provides, else ``ref_targets`` for references alone. None without
+        ``escape``; under ``text_only``, footnotes only, since a reference
+        or a citation links to an HTML anchor and ``[^label]`` is not
+        HTML."""
+        if not self.escape:
+            return _NO_TARGETS
         provided = _REF_TARGETS.get()
-        return self.ref_targets if provided is None else provided
+        if provided is None:
+            provided = _Targets(self.ref_targets, frozenset(), frozenset())
+        if self.text_only:
+            return _Targets(frozenset(), frozenset(), provided.footnotes)
+        return provided
 
-    def _link_wrap_for(
-        self, text: RichText, single_line: bool, targets: frozenset[str]
-    ) -> EdgeWrap:
-        def wrap(edge: Edge) -> tuple[str, str] | None:
+    def _link_wrap_for(self, text: RichText, single_line: bool, targets: _Targets) -> EdgeWrap:
+        def wrap(edge: Edge) -> tuple[str, str] | str | EdgeSuffix | None:
             """``[`` and ``](href)`` around the words of a ``links`` edge
-            (under ``links``) or ``](#anchor)`` for a ``refs`` edge to a
-            target; ``None`` for the other families, a refused href, a
-            label with no anchor, and words a Markdown link cannot hold. The destination is escaped so that it parses
-            back to the href and stays on its line."""
+            (under ``links``), ``](#anchor)`` for a ``refs`` or a ``cites``
+            edge to a target; ``[^label]`` in place of the printed mark of
+            a ``footnotes`` edge to a target; ``None`` for a refused href, a
+            label with no target in its family, and words a Markdown link
+            cannot hold. The destination is escaped so that it parses back
+            to the href and stays on its line."""
+            if isinstance(edge, FootnoteRef):
+                if edge.label not in targets.footnotes:
+                    return None
+                note = f"[^{markdown_label(edge.label)}]"
+                # Judged on exactly the text the reference would replace.
+                bounds = written_span(text, edge.text_span)
+                if bounds is None:
+                    return None
+                holds_atom = any(
+                    mark.kind in ATOMIC_MARK_KINDS
+                    and bounds[0] <= mark.start
+                    and mark.end <= bounds[1]
+                    for mark in text.marks
+                )
+                if not holds_atom and _is_printed_mark(
+                    text.value[bounds[0] : bounds[1]], edge.label
+                ):
+                    # A mark is replaced; code or math is never a mark.
+                    return note
+                # Words, not a mark: they stay, and the reference follows.
+                return EdgeSuffix(note)
             if isinstance(edge, LinkRef):
                 if not self.links or not is_safe_url(edge.href, self.link_schemes):
                     return None
                 after = f"]({escape_destination(edge.href)})"
             elif isinstance(edge, NodeRef):
-                if edge.label not in targets:
+                if edge.label not in targets.refs:
+                    return None
+                after = f"](#{markdown_anchor(edge.label)})"
+            elif isinstance(edge, CiteRef):
+                if edge.label not in targets.cites:
                     return None
                 after = f"](#{markdown_anchor(edge.label)})"
             else:
