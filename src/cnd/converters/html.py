@@ -222,16 +222,19 @@ class HtmlNodeRenderer(NodeRenderer):
         return f'<{tag}{_anchor(node)} class="cnd-graph">{items}</{tag}>'
 
     def render_chart(self, node: ChartNode) -> str:
+        title = self.render_text(node.title) if node.title is not None else ""
         rows = chart_rows(node, self.render_text, escape)
         if rows is None:
             lines = chart_lines(node, self.render_text, escape)
             items = "".join(f"<li>{line}</li>" for line in lines)
-            return f'<ul{_anchor(node)} class="cnd-chart">{items}</ul>'
+            chart = f'<ul{_anchor(node)} class="cnd-chart">{items}</ul>'
+            return f"<p>{title}</p>{chart}" if title else chart
         header = "".join(f"<th>{value}</th>" for value in rows[0])
         body = "".join(
             "<tr>" + "".join(f"<td>{value}</td>" for value in row) + "</tr>" for row in rows[1:]
         )
-        return f'<table{_anchor(node)} class="cnd-chart"><tr>{header}</tr>{body}</table>'
+        title = f"<caption>{title}</caption>" if title else ""
+        return f'<table{_anchor(node)} class="cnd-chart">{title}<tr>{header}</tr>{body}</table>'
 
     def render_quote(self, node: QuoteNode) -> str:
         inner = self._blocks(node.children)

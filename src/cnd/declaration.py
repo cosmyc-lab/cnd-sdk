@@ -323,6 +323,7 @@ class DeclChartSeries(_Strict):
 
 class DeclChartNode(DeclNodeBase):
     type: Literal["chart"]
+    title: DeclText | None = None
     origin: str | None = None
     axes: list[DeclChartAxis] = Field(default_factory=list)
     series: list[DeclChartSeries] = Field(default_factory=list)

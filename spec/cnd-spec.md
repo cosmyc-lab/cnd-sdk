@@ -937,6 +937,7 @@ Values against axes.
 
 | Field | Type | Description |
 |---|---|---|
+| `title` | `RichText` \| null | The title drawn with the chart, when it has one of its own: two charts of one figure are told apart by it. The words under the figure are its `caption` (§6.7). |
 | `origin` | string \| null | As for a [`graph`](#613-graph). The values of a `"measured"` chart are approximate. |
 | `axes` | array of `Axis` | |
 | `series` | array of `Series` | |
@@ -1020,9 +1021,10 @@ renders what it supports and leaves the text of anything else unchanged.
   order, row by row. A `graph` renders as one list item per edge
   (`Paid? → Ship (yes)`), numbered when `ordered`, then what the edges do
   not say: which vertices each one contains, the vertices of each kind,
-  and those no edge names. A `chart` renders as a GFM table, or as one
-  list item per series when it is `"measured"`, with `≈` before its
-  points (docs/proposals/0014). A `math` block renders as a fenced block with the
+  and those no edge names. A `chart` renders as a GFM table, one row per
+  place on its category or first axis, or as one list item per series
+  where a table would lose a point; `≈` marks the values of a `"measured"`
+  one, and its `title` is a line before it (docs/proposals/0014). A `math` block renders as a fenced block with the
   info string `math`, holding its source when that source is LaTeX and
   its `text` otherwise. `doc.status`, `doc.version` and `doc.extra`
   render wherever the other document metadata does. A `links` edge with

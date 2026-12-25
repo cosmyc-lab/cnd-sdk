@@ -1,6 +1,8 @@
 """Shared text-rendering plumbing used by ``cnd.core.render`` renderers."""
 
-from collections.abc import Callable
+from collections import Counter
+from collections.abc import Callable, Iterable
+from operator import itemgetter
 from typing import Literal, NamedTuple
 from uuid import UUID
 
@@ -322,27 +324,26 @@ class GraphLine(NamedTuple):
 
 def _vertex_names(node: GraphNode, say: Say, plain: Plain) -> dict[str, str]:
     """The words each vertex goes by, by ``key``: its text, else its kind,
-    else its key. Two vertices with the same words are told apart by their
-    key, so that a line never names the wrong one."""
+    else its key. Vertices with the same words are numbered in order
+    (``10k #1``, ``10k #2``), so that a line never names the wrong one."""
     names: dict[str, str] = {}
     for vertex in node.vertices:
         said = _folded(say(vertex.text)) if vertex.text is not None else ""
         names[vertex.key] = said or plain(vertex.kind or vertex.key)
-    counts: dict[str, int] = {}
-    for name in names.values():
-        counts[name] = counts.get(name, 0) + 1
-    return {
-        key: f"{name} ({plain(key)})" if counts[name] > 1 and name != plain(key) else name
-        for key, name in names.items()
-    }
+    counts, met = Counter(names.values()), Counter[str]()
+    for key, name in names.items():
+        if counts[name] > 1:
+            met[name] += 1
+            names[key] = f"{name} #{met[name]}"
+    return names
 
 
 def graph_lines(node: GraphNode, say: Say = _said, plain: Plain = _kept) -> list[GraphLine]:
     """A graph as lines of text (docs/proposals/0014, "Rendering").
 
     One line per edge (``Paid? → Ship (yes)``), then what the edges do not
-    say: which vertices each one contains (``Cluster: API, Worker``), the
-    vertices of each kind (``Paid?, Valid? (decision)``), and any vertex
+    say: which vertices each one contains (``Cluster contains API, Worker``),
+    the vertices of each kind (``Paid?, Valid? (decision)``), and any vertex
     named nowhere else. A vertex that holds blocks has a line of its own,
     with the blocks.
     """
@@ -375,7 +376,7 @@ def graph_lines(node: GraphNode, say: Say = _said, plain: Plain = _kept) -> list
     for parent, vertices in held.items():
         named.update([parent, *(vertex.key for vertex in vertices)])
         inside = ", ".join(names[vertex.key] for vertex in vertices)
-        lines.append(GraphLine(f"{names.get(parent, plain(parent))}: {inside}", []))
+        lines.append(GraphLine(f"{names.get(parent, plain(parent))} contains {inside}", []))
     for kind, vertices in kinds.items():
         named.update(vertex.key for vertex in vertices)
         same = ", ".join(names[vertex.key] for vertex in vertices)
@@ -388,9 +389,8 @@ def graph_lines(node: GraphNode, say: Say = _said, plain: Plain = _kept) -> list
 
 def _axis_title(axis: ChartAxis, say: Say, plain: Plain) -> str:
     title = _folded(say(axis.text)) if axis.text is not None else ""
-    if axis.unit:
-        return f"{title} ({plain(axis.unit)})" if title else plain(axis.unit)
-    return title
+    notes = ", ".join(plain(note) for note in (axis.unit, "log" * (axis.scale == "log")) if note)
+    return f"{title} ({notes})" if title and notes else title or notes
 
 
 def _point_value(value: "int | float | str | None", plain: Plain) -> str:
@@ -401,38 +401,74 @@ def _point_value(value: "int | float | str | None", plain: Plain) -> str:
     return str(int(value)) if isinstance(value, float) and value.is_integer() else str(value)
 
 
+def _is_category(values: "Iterable[int | float | str | None]") -> bool:
+    return all(isinstance(value, str) for value in values)
+
+
+def thinned_chart(node: ChartNode, limit: int) -> ChartNode:
+    """The chart with about ``limit`` places of its first axis at most, for
+    a reader who needs the shape of a curve and not its every point. Each
+    series keeps its first, last, lowest and highest point; the others are
+    taken at a regular pace, the same for every series. A chart whose first
+    axis names categories is left whole."""
+    places = dict.fromkeys(p[0] for series in node.series for p in series.points if p)
+    if len(places) <= limit or not all(isinstance(place, (int, float)) for place in places):
+        return node
+    kept: set[int | float | str | None] = set()
+    for series in node.series:
+        points = [p for p in series.points if len(p) > 1 and isinstance(p[1], (int, float))]
+        if points:
+            low, high = min(points, key=itemgetter(1)), max(points, key=itemgetter(1))
+            kept.update(point[0] for point in (points[0], points[-1], low, high))
+    in_order = sorted(places)
+    room = max(limit - len(kept), 2)
+    kept.update(in_order[round(i * (len(in_order) - 1) / (room - 1))] for i in range(room))
+    series = [
+        series.model_copy(update={"points": [p for p in series.points if p and p[0] in kept]})
+        for series in node.series
+    ]
+    return node.model_copy(update={"series": series})
+
+
 def chart_rows(
     node: ChartNode, say: Say = _said, plain: Plain = _kept
 ) -> list[list[str]] | None:
     """A chart as the rows of a table, the header first: one column for the
-    first axis, one per series. ``None`` where a table would mislead or
-    lose a value: a ``"measured"`` chart, other than two axes, a series
-    with two points at one place, or no point at all."""
-    if node.origin == "measured" or len(node.axes) != 2:
+    first axis, one per series. A chart whose categories are on its second
+    axis (bars that lie down) is turned, so that a row is still a category.
+    ``≈`` opens the header of a ``"measured"`` series, whose values are
+    approximate. ``None`` where a table would lose a value: other than two
+    axes, a series with two points at one place, or no point at all."""
+    points = [point for series in node.series for point in series.points]
+    if len(node.axes) != 2 or not points or any(len(point) != 2 for point in points):
         return None
-    if any(len(point) != 2 for series in node.series for point in series.points):
-        return None
+    first, second = zip(*points, strict=True)
+    turned = _is_category(second) and not _is_category(first)
     across, up = (_axis_title(axis, say, plain) for axis in node.axes)
+    if turned:
+        across, up = up, across
+    sign = "≈" if node.origin == "measured" else ""
     header, columns, places = [across], [], {}
     for series in node.series:
         name = _folded(say(series.text)) if series.text is not None else ""
-        header.append(": ".join(part for part in (up, name) if part))
-        column = {_point_value(x, plain): _point_value(y, plain) for x, y in series.points}
+        title = ": ".join(part for part in (up, name) if part) or plain(series.kind or "")
+        header.append(" ".join(part for part in (sign, title) if part))
+        pairs = [(y, x) if turned else (x, y) for x, y in series.points]
+        column = {_point_value(x, plain): _point_value(y, plain) for x, y in pairs}
         if len(column) != len(series.points):
             return None
         columns.append(column)
         places.update(dict.fromkeys(column))
-    if not places:
-        return None
     return [header, *([place, *(c.get(place, "") for c in columns)] for place in places)]
 
 
 def chart_lines(node: ChartNode, say: Say = _said, plain: Plain = _kept) -> list[str]:
-    """A chart as lines of text: the axes, then one line per series with
-    its points. ``≈`` stands before the points of a ``"measured"`` chart,
-    whose values are approximate."""
-    titles = [_axis_title(axis, say, plain) or plain(axis.key) for axis in node.axes]
-    lines = [", ".join(titles)] if titles else []
+    """A chart as lines of text: the axes, where one has words, then one
+    line per series with its points. ``≈`` stands before the points of a
+    ``"measured"`` chart, whose values are approximate."""
+    titles = [_axis_title(axis, say, plain) for axis in node.axes]
+    named = [title or plain(axis.key) for title, axis in zip(titles, node.axes, strict=True)]
+    lines = [", ".join(named)] if any(titles) else []
     sign = " ≈" if node.origin == "measured" else ":"
     for series in node.series:
         name = _folded(say(series.text)) if series.text is not None else ""
@@ -449,7 +485,8 @@ def chart_lines(node: ChartNode, say: Say = _said, plain: Plain = _kept) -> list
 def structure_text(node: "GraphNode | ChartNode") -> str:
     """A graph or a chart as one line of plain text, for a summary."""
     if isinstance(node, ChartNode):
-        return "; ".join(chart_lines(node))
+        title = [_folded(node.title.value)] if node.title is not None else []
+        return "; ".join([*title, *chart_lines(node)])
     parts = []
     for line in graph_lines(node):
         inside = blocks_plain_text(line.children)

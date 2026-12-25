@@ -61,6 +61,7 @@ from cnd.core.node_text import (
     structure_text,
     table_node_placeholder,
     table_shape,
+    thinned_chart,
     wants_inline_table,
 )
 from cnd.core.nodes import (
@@ -524,6 +525,11 @@ class MarkdownRenderer(NodeRenderer):
     definition. Each family links only to
     the labels of its own set. Footnotes need ``escape`` but not HTML, so
     ``text_only`` writes them in place too. The record notes both.
+
+    ``chart_points`` shortens a ``chart`` with more places than that on its
+    first axis (``cnd.core.node_text.thinned_chart``), for a reader who pays
+    for every line; a line after the chart says how many points it kept.
+    Without it every point is written.
     """
 
     def __init__(
@@ -537,8 +543,10 @@ class MarkdownRenderer(NodeRenderer):
         links: bool = False,
         link_schemes: Iterable[str] = (),
         ref_targets: frozenset[str] = frozenset(),
+        chart_points: int | None = None,
     ) -> None:
         self.tables = tables
+        self.chart_points = chart_points
         self.figures = figures
         self.escape = escape
         self.heading_numbers = heading_numbers
@@ -824,8 +832,22 @@ class MarkdownRenderer(NodeRenderer):
         return "\n\n".join(group for group in groups if group)
 
     def render_chart(self, node: ChartNode) -> str:
-        """A table where the values are stated and fit one (``chart_rows``),
-        else the axes and one line per series (``chart_lines``)."""
+        """A table where the values fit one (``chart_rows``), else the axes
+        and one line per series (``chart_lines``), under its title. Past ``chart_points``,
+        fewer points (``thinned_chart``) and a line that says so."""
+        whole = node
+        if self.chart_points is not None:
+            node = thinned_chart(node, self.chart_points)
+        text = self._chart(node)
+        if node is whole:
+            return text
+        shown, total = (sum(len(s.points) for s in chart.series) for chart in (node, whole))
+        return f"{text}\n\n{shown} of {total} points"
+
+    def _chart(self, node: ChartNode) -> str:
+        if node.title is not None:
+            title, untitled = self._label(node.title), node.model_copy(update={"title": None})
+            return "\n\n".join(part for part in (title, self._chart(untitled)) if part)
         rows = chart_rows(node, self._label, self._plain)
         if rows is None:
             return "\n".join(f"- {line}" for line in chart_lines(node, self._label, self._plain))

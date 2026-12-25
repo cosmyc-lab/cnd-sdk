@@ -236,6 +236,7 @@ def test_chart_says_its_axes_and_series_in_one_shape(tmp_path: Path) -> None:
     states = _compile(tmp_path, body + _probe("after") + "\n")
     assert states["in"] == {
         "chart": {
+            "title": None,
             "axes": [
                 {"key": "0", "text": "Hours"},
                 {"key": "1", "text": "Bacteria", "unit": "million"},

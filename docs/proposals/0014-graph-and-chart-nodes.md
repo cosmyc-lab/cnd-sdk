@@ -105,6 +105,7 @@ Values against axes.
 
 | Field | Type | Meaning |
 |---|---|---|
+| `title` | `RichText` \| null | The chart's own title, beside the caption of its figure |
 | `origin` | string \| null | As for `graph` |
 | `axes` | array of `Axis` | `key`, `text`, `unit`, `scale` (open: `linear`, `log`, `time`, `category`) |
 | `series` | array of `Series` | `text`, `kind` (open: `line`, `bar`, `scatter`, `area`, `pie`), `points` |
@@ -171,8 +172,9 @@ the call shows the drawing and nothing else.
 
 - **Markdown** writes one line per edge under the figure's marker
   (`Order → Paid?`, `Paid? → Ship (yes)`), then the vertices no edge names.
-  A chart is one line per series, or a table when `origin` is not
-  `measured`.
+  A chart is a table, one row per place on its first axis, or one line per
+  series where a series has two points at one place. `≈` marks the values
+  of a `measured` one.
 - **Validation**: keys are unique; `source`, `target` and `parent` name a vertex;
   `parent` has no cycle; a point has as many values as there are axes.
 - **Hashing** covers every field but `origin`: how a structure became
@@ -211,15 +213,30 @@ CND without these nodes stays valid and keeps its hashes.
 ## What the reference implementation settled
 
 The models, the schema, the renderers and the validator were written with
-this proposal, and changed it in three places:
+this proposal, and changed it in six places:
 
 - The ends of an edge are `source` and `target`, not `from` and `to`:
   `from` is a reserved word in several languages, and every binding would
   have needed an alias.
 - `origin` says `parsed`, not `source`, now that `source` names an end.
-- Two vertices with the same words are told apart by their `key` in the
-  rendered text (`10 kΩ (r1) — 10 kΩ (r2)`). Without it a circuit with two
+- Vertices with the same words are numbered in the rendered text
+  (`10 kΩ #1 — 10 kΩ #2`). Without it a circuit with two
   equal resistors reads as one resistor tied to itself.
+- A measured chart is a table too. As a line of pairs, `(120, Free)`, a bar
+  lost which number was its length. A chart of bars that lie down is
+  turned, so a row is always a category.
+- A chart has a `title`. Two charts in one figure, `Site A` and `Site B`,
+  could not be told apart.
+- A curve can have hundreds of points. The format keeps them; the Markdown
+  renderer has an option, `chart_points`, that shows fewer and says so.
+
+A producer that reads drawings was written against it, and met two things
+these nodes do not hold:
+
+- **Multiplicities.** An edge of a class or entity diagram has a number at
+  each end (`1` to `0..n`). They are in the text of the edge for now.
+- **Frames of a sequence.** `alt` and `loop` surround messages, not
+  vertices, so a sequence that has them stays a `description`.
 
 The order of `vertices` is the order a reader meets them, so a sequence
 keeps its participants' order without a field for it.

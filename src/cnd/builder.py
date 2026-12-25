@@ -326,6 +326,7 @@ class _Builder:
             case DeclChartNode():
                 return ChartNode(
                     type="chart",
+                    title=_text(node.title),
                     origin=node.origin,
                     axes=[
                         ChartAxis(

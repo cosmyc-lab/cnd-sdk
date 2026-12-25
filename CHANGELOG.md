@@ -38,6 +38,8 @@ footnote or a citation that has a span (docs/adr/0034).
   validation rules, and their declaration forms.
 - `cnd.typ` gains `graph` and `chart`, which say what a drawing means
   beside the drawing.
+- `MarkdownRenderer(chart_points=...)` shows fewer points of a long curve
+  and says how many it kept.
 - `providing_ref_targets(targets, citations=..., footnotes=...)`: a
   converter also hands over the bibliography and footnote labels it writes
   an anchor or a definition for.

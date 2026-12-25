@@ -170,8 +170,9 @@
 //
 // An axis is its text, or a dictionary with any of `text`, `unit` and
 // `scale`. A series is `(text, points)`, or a dictionary with `text`, `kind`
-// and `points`.
-#let chart(body, axes: (), series: ()) = {
+// and `points`. `title` is for a chart that has one of its own, beside the
+// caption of its figure.
+#let chart(body, title: none, axes: (), series: ()) = {
   let axes = axes
     .enumerate()
     .map(((index, axis)) => (
@@ -181,7 +182,7 @@
     let (text, points) = one
     (text: text, points: points)
   })
-  metadata.update(it => it + (chart: (axes: axes, series: series)))
+  metadata.update(it => it + (chart: (title: title, axes: axes, series: series)))
   body
   metadata.update(it => {
     let d = it

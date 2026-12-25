@@ -290,6 +290,7 @@ class ChartNode(NodeBase):
     values of a ``"measured"`` chart are approximate."""
 
     type: Literal["chart"]
+    title: RichText | None = None
     origin: str | None = None
     axes: list[ChartAxis] = Field(default=[])
     series: list[ChartSeries] = Field(default=[])
@@ -344,8 +345,8 @@ def texts_of(node: "CndNode") -> list[RichText]:
         parts = [*node.vertices, *node.edges]
         return [part.text for part in parts if part.text is not None]
     if isinstance(node, ChartNode):
-        parts = [*node.axes, *node.series]
-        return [part.text for part in parts if part.text is not None]
+        texts = [node.title, *(part.text for part in (*node.axes, *node.series))]
+        return [text for text in texts if text is not None]
     return []
 
 

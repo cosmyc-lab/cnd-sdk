@@ -105,11 +105,11 @@ class TestGraphMarkdown:
                 vertex("x", "Alone"),
             ]
         )
-        assert md(node) == "- Cluster: API, Worker\n- API, Worker (service)\n- Alone"
+        assert md(node) == "- Cluster contains API, Worker\n- API, Worker (service)\n- Alone"
 
-    def test_same_words_are_told_apart_by_key(self) -> None:
+    def test_same_words_are_numbered(self) -> None:
         node = graph([vertex("r1", "10k"), vertex("r2", "10k")], [edge("r1", "r2")])
-        assert md(node) == "- 10k (r1) → 10k (r2)"
+        assert md(node) == "- 10k #1 → 10k #2"
 
     def test_a_vertex_without_words_goes_by_its_kind_then_its_key(self) -> None:
         node = graph([vertex("g", kind="ground"), vertex("n7")], [edge("g", "n7")])
@@ -151,7 +151,48 @@ class TestChartMarkdown:
     def test_measured_values_are_marked_approximate(self) -> None:
         series = ChartSeries(text=rt("With"), kind="line", points=[[0, 1], [2, None]])
         node = chart([HOURS, CELLS], [series], origin="measured")
-        assert md(node) == "- Hours, Cells (million)\n- With (line) ≈ (0, 1), (2, –)"
+        assert md(node) == (
+            "| Hours | ≈ Cells (million): With |\n| --- | --- |\n| 0 | 1 |\n| 2 |  |"
+        )
+        twice = ChartSeries(text=rt("With"), kind="line", points=[[0, 1], [0, None]])
+        node = chart([HOURS, CELLS], [twice], origin="measured")
+        assert md(node) == "- Hours, Cells (million)\n- With (line) ≈ (0, 1), (0, –)"
+
+    def test_bars_that_lie_down_have_a_row_each(self) -> None:
+        bars = ChartSeries(text=rt("2024"), kind="bar", points=[[120, "Free"], [40, "Pro"]])
+        node = chart([ChartAxis(key="x", text=rt("Users")), ChartAxis(key="y")], [bars])
+        assert md(node) == "|  | Users: 2024 |\n| --- | --- |\n| Free | 120 |\n| Pro | 40 |"
+
+    def test_two_charts_are_told_apart_by_their_title(self) -> None:
+        series = [ChartSeries(kind="bar", points=[["a", 1]])]
+        node = chart([ChartAxis(key="x"), ChartAxis(key="y")], series, title=rt("Site A"))
+        assert md(node) == "Site A\n\n|  | bar |\n| --- | --- |\n| a | 1 |"
+        assert "<caption>Site A</caption>" in HtmlConverter().convert(cnd(node)).text
+        assert blocks_plain_text([node]).startswith("Site A; ")
+
+    def test_a_log_axis_says_so(self) -> None:
+        axis = ChartAxis(key="x", text=rt("Size"), scale="log", unit="kB")
+        node = chart([axis, CELLS], [ChartSeries(points=[[1, 2]])])
+        assert md(node).startswith("| Size (kB, log) | Cells (million) |")
+
+    def test_axes_without_words_are_not_named(self) -> None:
+        axes = [ChartAxis(key="x"), ChartAxis(key="y")]
+        node = chart(axes, [ChartSeries(kind="scatter", points=[[1, 2], [1, 3]])])
+        assert md(node) == "- scatter: (1, 2), (1, 3)"
+
+    def test_fewer_points_keep_the_ends_and_the_extremes(self) -> None:
+        points = [[x, 100 if x == 37 else -5 if x == 61 else x % 7] for x in range(200)]
+        node = chart([HOURS, CELLS], [ChartSeries(points=points)])
+        out = MarkdownRenderer(chart_points=12).render(node)
+        for row in ("| 0 | 0 |", "| 37 | 100 |", "| 61 | -5 |", "| 199 | 3 |"):
+            assert row in out
+        assert 10 <= out.count("\n| ") - 1 <= 12
+        assert out.endswith(" of 200 points")
+        assert MarkdownRenderer(chart_points=200).render(node) == md(node)
+
+    def test_categories_are_never_dropped(self) -> None:
+        node = chart([HOURS, CELLS], [ChartSeries(points=[[f"c{i}", i] for i in range(30)])])
+        assert MarkdownRenderer(chart_points=5).render(node) == md(node)
 
     def test_two_values_at_one_place_are_both_kept(self) -> None:
         node = chart([HOURS, CELLS], [ChartSeries(kind="scatter", points=[[1, 2], [1, 3]])])

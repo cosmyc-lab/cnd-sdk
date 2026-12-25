@@ -459,6 +459,17 @@
           "title": "Type",
           "type": "string"
         },
+        "title": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RichText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "origin": {
           "anyOf": [
             {
