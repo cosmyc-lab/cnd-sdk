@@ -1,13 +1,17 @@
 """Shared text-rendering plumbing used by ``cnd.core.render`` renderers."""
 
 from collections.abc import Callable
-from typing import Literal
+from typing import Literal, NamedTuple
 from uuid import UUID
 
 from cnd.core.nodes import (
     Cell,
+    ChartAxis,
+    ChartNode,
     CndNode,
     CodeNode,
+    GraphNode,
+    GraphVertex,
     ImageNode,
     MathNode,
     ParagraphNode,
@@ -15,6 +19,7 @@ from cnd.core.nodes import (
     child_slots,
     texts_of,
 )
+from cnd.core.text import RichText
 
 # docs/proposals/0001-configurable-table-figure-rendering.md.
 # "placeholder" is the default everywhere: always the parseable placeholder,
@@ -100,6 +105,9 @@ def blocks_plain_text(nodes: list[CndNode]) -> str:
     source, an image's alt. Used where a one-line summary is needed."""
     parts: list[str] = []
     for node in nodes:
+        if isinstance(node, (GraphNode, ChartNode)):
+            parts.append(structure_text(node))
+            continue
         parts.extend(text.value for text in texts_of(node))
         if isinstance(node, (CodeNode, MathNode)):
             parts.append(node.text)
@@ -282,3 +290,168 @@ def table_node_text(node: TableNode, *, mode: NodeTextMode = "placeholder") -> s
         if rendered:
             return rendered
     return table_node_placeholder(node)
+
+
+Say = Callable[[RichText], str]
+"""How a renderer writes a text; the plain value for a summary."""
+
+Plain = Callable[[str], str]
+"""How a renderer writes a plain string (a key, a kind, a unit)."""
+
+_ARROWS = {"forward": "→", "both": "↔", "none": "—"}
+
+
+def _said(text: RichText) -> str:
+    return text.value
+
+
+def _kept(text: str) -> str:
+    return text
+
+
+def _folded(text: str) -> str:
+    return " ".join(text.split())
+
+
+class GraphLine(NamedTuple):
+    """One line of a graph, and the blocks of the vertex it names."""
+
+    text: str
+    children: list[CndNode]
+
+
+def _vertex_names(node: GraphNode, say: Say, plain: Plain) -> dict[str, str]:
+    """The words each vertex goes by, by ``key``: its text, else its kind,
+    else its key. Two vertices with the same words are told apart by their
+    key, so that a line never names the wrong one."""
+    names: dict[str, str] = {}
+    for vertex in node.vertices:
+        said = _folded(say(vertex.text)) if vertex.text is not None else ""
+        names[vertex.key] = said or plain(vertex.kind or vertex.key)
+    counts: dict[str, int] = {}
+    for name in names.values():
+        counts[name] = counts.get(name, 0) + 1
+    return {
+        key: f"{name} ({plain(key)})" if counts[name] > 1 and name != plain(key) else name
+        for key, name in names.items()
+    }
+
+
+def graph_lines(node: GraphNode, say: Say = _said, plain: Plain = _kept) -> list[GraphLine]:
+    """A graph as lines of text (docs/proposals/0014, "Rendering").
+
+    One line per edge (``Paid? → Ship (yes)``), then what the edges do not
+    say: which vertices each one contains (``Cluster: API, Worker``), the
+    vertices of each kind (``Paid?, Valid? (decision)``), and any vertex
+    named nowhere else. A vertex that holds blocks has a line of its own,
+    with the blocks.
+    """
+    names = _vertex_names(node, say, plain)
+    named: set[str] = set()
+    lines: list[GraphLine] = []
+
+    def end(key: str, port: str | None) -> str:
+        named.add(key)
+        name = names.get(key, plain(key))
+        return f"{name} [{plain(port)}]" if port else name
+
+    for edge in node.edges:
+        line = (
+            f"{end(edge.source, edge.source_port)} {_ARROWS[edge.direction]} "
+            f"{end(edge.target, edge.target_port)}"
+        )
+        said = [plain(edge.kind)] if edge.kind else []
+        if edge.text is not None and edge.text.value.strip():
+            said.append(_folded(say(edge.text)))
+        lines.append(GraphLine(f"{line} ({': '.join(said)})" if said else line, []))
+
+    held: dict[str, list[GraphVertex]] = {}
+    kinds: dict[str, list[GraphVertex]] = {}
+    for vertex in node.vertices:
+        if vertex.parent is not None:
+            held.setdefault(vertex.parent, []).append(vertex)
+        if vertex.kind and vertex.text is not None and vertex.text.value.strip():
+            kinds.setdefault(vertex.kind, []).append(vertex)
+    for parent, vertices in held.items():
+        named.update([parent, *(vertex.key for vertex in vertices)])
+        inside = ", ".join(names[vertex.key] for vertex in vertices)
+        lines.append(GraphLine(f"{names.get(parent, plain(parent))}: {inside}", []))
+    for kind, vertices in kinds.items():
+        named.update(vertex.key for vertex in vertices)
+        same = ", ".join(names[vertex.key] for vertex in vertices)
+        lines.append(GraphLine(f"{same} ({plain(kind)})", []))
+    for vertex in node.vertices:
+        if vertex.children or vertex.key not in named:
+            lines.append(GraphLine(names[vertex.key], vertex.children))
+    return lines
+
+
+def _axis_title(axis: ChartAxis, say: Say, plain: Plain) -> str:
+    title = _folded(say(axis.text)) if axis.text is not None else ""
+    if axis.unit:
+        return f"{title} ({plain(axis.unit)})" if title else plain(axis.unit)
+    return title
+
+
+def _point_value(value: "int | float | str | None", plain: Plain) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, str):
+        return plain(_folded(value))
+    return str(int(value)) if isinstance(value, float) and value.is_integer() else str(value)
+
+
+def chart_rows(
+    node: ChartNode, say: Say = _said, plain: Plain = _kept
+) -> list[list[str]] | None:
+    """A chart as the rows of a table, the header first: one column for the
+    first axis, one per series. ``None`` where a table would mislead or
+    lose a value: a ``"measured"`` chart, other than two axes, a series
+    with two points at one place, or no point at all."""
+    if node.origin == "measured" or len(node.axes) != 2:
+        return None
+    if any(len(point) != 2 for series in node.series for point in series.points):
+        return None
+    across, up = (_axis_title(axis, say, plain) for axis in node.axes)
+    header, columns, places = [across], [], {}
+    for series in node.series:
+        name = _folded(say(series.text)) if series.text is not None else ""
+        header.append(": ".join(part for part in (up, name) if part))
+        column = {_point_value(x, plain): _point_value(y, plain) for x, y in series.points}
+        if len(column) != len(series.points):
+            return None
+        columns.append(column)
+        places.update(dict.fromkeys(column))
+    if not places:
+        return None
+    return [header, *([place, *(c.get(place, "") for c in columns)] for place in places)]
+
+
+def chart_lines(node: ChartNode, say: Say = _said, plain: Plain = _kept) -> list[str]:
+    """A chart as lines of text: the axes, then one line per series with
+    its points. ``≈`` stands before the points of a ``"measured"`` chart,
+    whose values are approximate."""
+    titles = [_axis_title(axis, say, plain) or plain(axis.key) for axis in node.axes]
+    lines = [", ".join(titles)] if titles else []
+    sign = " ≈" if node.origin == "measured" else ":"
+    for series in node.series:
+        name = _folded(say(series.text)) if series.text is not None else ""
+        kind = plain(series.kind) if series.kind else ""
+        name = f"{name} ({kind})" if name and kind else name or kind
+        points = ", ".join(
+            f"({', '.join(_point_value(value, plain) or '–' for value in point)})"
+            for point in series.points
+        )
+        lines.append(f"{name}{sign} {points}".strip().lstrip(": ") if points else name)
+    return [line for line in lines if line]
+
+
+def structure_text(node: "GraphNode | ChartNode") -> str:
+    """A graph or a chart as one line of plain text, for a summary."""
+    if isinstance(node, ChartNode):
+        return "; ".join(chart_lines(node))
+    parts = []
+    for line in graph_lines(node):
+        inside = blocks_plain_text(line.children)
+        parts.append(f"{line.text}: {inside}" if inside else line.text)
+    return "; ".join(parts)

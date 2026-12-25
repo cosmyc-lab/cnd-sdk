@@ -88,7 +88,7 @@ def test_the_record_notes_citations_and_footnotes_written_in_place() -> None:
 
 def _cnd(nodes, *, footnotes=(), bibliography=()) -> Cnd:
     return Cnd(
-        cnd_version="0.5.0",
+        cnd_version="0.6.0",
         built_at=datetime(2026, 11, 28, tzinfo=timezone.utc),
         doc=DocMetadata(title="T"),
         nodes=list(nodes),

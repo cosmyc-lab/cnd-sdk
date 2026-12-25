@@ -1,6 +1,6 @@
 # CND Specification
 
-Status: **draft v0.5** (`cnd_version: "0.5.0"`). This document is the
+Status: **draft v0.6** (`cnd_version: "0.6.0"`). This document is the
 reference specification for the CND (Context Native Document)
 format. The JSON Schema at
 [`schema/cnd.schema.json`](schema/cnd.schema.json) is
@@ -51,7 +51,7 @@ Top-level JSON structure (see `Cnd` in `src/cnd/core/cnd.py`):
 | Field | Type | Description |
 |---|---|---|
 | `id` | UUID | CND identifier, generated if absent. |
-| `cnd_version` | string | Version of the CND format the CND conforms to (`"0.5.0"` for this revision). |
+| `cnd_version` | string | Version of the CND format the CND conforms to (`"0.6.0"` for this revision). |
 | `built_at` | datetime | When the CND was built. |
 | `source` | [`SourceInfo`](#21-source) \| null | The input artifact this CND was built from. |
 | `doc` | [`DocMetadata`](#3-document-metadata) | Metadata of the **work**. |
@@ -495,8 +495,8 @@ cross-reference in it? If so, it is prose.
 **Principle 2 — nested nodes always live in `children`.** An object that
 contains block nodes holds them in a field named `children`, without
 exception: the nodes `heading`, `quote`, `figure` and `admonition`, and
-the value objects that are not nodes — `ListItem`, `TermItem`, `Cell`
-and `Footnote`. A generic walker follows one field name. Short **labels**
+the value objects that are not nodes — `ListItem`, `TermItem`, `Cell`,
+`Vertex` and `Footnote`. A generic walker follows one field name. Short **labels**
 attached to a node (a heading's text, a caption, a title, a term, an
 attribution) are `RichText`; **bodies** are `children`. No slot accepts
 both forms: a union such as `RichText | Node[]` would let the same
@@ -509,12 +509,15 @@ holding its default before hashing, so the defaults are normative.
 The rule is uniform:
 
 - **Empty list `[]`:** every `children`, `items` and `cells`; the
+  `vertices` and `edges` of a `graph`; the `axes` and `series` of a
+  `chart` and the `points` of a series; the
   `RichText` families `marks`, `refs`, `cites`, `footnotes` and `links`;
   `doc.authors` and `doc.keywords`; `BibEntry.authors`; the CND's
   `bibliography` and `footnotes`.
 - **Empty object `{}`:** `state_metadata` on every node, `doc.extra`
   and `BibEntry.fields`.
-- **`false`:** `list.ordered` and `Cell.is_header`.
+- **`false`:** `list.ordered`, `graph.ordered` and `Cell.is_header`.
+- **`"forward"`:** `Edge.direction`.
 - **`1`:** `Cell.rowspan` and `Cell.colspan`.
 - **`null`:** every other optional field (`label`, `location`,
   `numbering`, `raw`, `kind`, `lang`, `text_span`, `source`,
@@ -597,6 +600,10 @@ The open vocabularies of this revision:
 | `admonition.kind` | `note`, `tip`, `important`, `warning`, `caution` (§6.11) | Render a generic callout headed by the title, or by the kind when there is no title. |
 | `Mark.kind` | the table of §4.1 | Render the covered text unchanged. |
 | `table.kind` | `data`, `content` (§6.3) | Treat as `null`: the author did not say. |
+| `graph.kind` | none defined (`"flowchart"`, `"tree"`, `"sequence"`, `"circuit"`…, §6.13) | Treat as an unstated kind of graph. |
+| `Vertex.kind`, `Edge.kind`, `Series.kind` | none defined (`"decision"`, `"inhibits"`, `"line"`…, §6.13, §6.14) | Show the word, or ignore it. |
+| `origin` of a `graph` or a `chart` | `declared`, `parsed`, `measured` (§6.13) | Treat as `null`: the producer did not say. |
+| `Axis.scale` | `linear`, `log`, `time`, `category` (§6.14) | Treat as `null`. |
 | `code.lang` | none defined (`"python"`, `"rust"`…) | Treat the code as text in an unstated language. |
 | `raw.format` | none defined (`"typst"`, `"latex"`, `"mathml"`…) | Do not attempt a parse; keep `value` opaque. |
 | `source.type` | none defined (`"typst"`, `"markdown"`, `"doclang"`…) | Treat as an opaque producer identifier. |
@@ -853,6 +860,114 @@ the `Cell` model of [`table`](#63-table), and `cells` is in reading order
 (§2). `layout` covers grids only; other layout primitives (stacks,
 columns, absolute placement) stay flattened by producers.
 
+### 6.13 `graph`
+
+Things tied together: a flowchart, a tree, a class or state diagram, a
+sequence of messages, a food web, a circuit, a molecule.
+
+| Field | Type | Description |
+|---|---|---|
+| `kind` | string \| null | What sort of graph it is, an open vocabulary (§6.0). |
+| `origin` | string \| null | How the structure is known, an open vocabulary: see below. |
+| `ordered` | bool | The order of `edges` carries meaning: the messages of a sequence, the steps of a process. Defaults to `false`. |
+| `vertices` | array of `Vertex` | |
+| `edges` | array of `Edge` | |
+
+A `Vertex`:
+
+| Field | Type | Description |
+|---|---|---|
+| `key` | string, required | Unique in the graph. What an edge and a `parent` name. |
+| `text` | `RichText` \| null | The words on the vertex. |
+| `kind` | string \| null | `"decision"`, `"actor"`, `"resistor"`… |
+| `parent` | string \| null | The `key` of the vertex that contains this one. |
+| `children` | array of node | What the vertex holds: the attributes of a class as a list, a small table. |
+
+An `Edge`:
+
+| Field | Type | Description |
+|---|---|---|
+| `source`, `target` | string, required | The `key` of each end. |
+| `source_port`, `target_port` | string \| null | The place on the vertex the edge meets: `"anode"`, `"control"`, the field of a record. |
+| `direction` | `"forward"`, `"both"` or `"none"` | Defaults to `"forward"`. |
+| `text` | `RichText` \| null | The words on the edge. |
+| `kind` | string \| null | `"inherits"`, `"inhibits"`, `"double-bond"`… |
+
+```json
+{ "type": "graph", "kind": "flowchart", "origin": "declared",
+  "vertices": [
+    { "key": "order", "text": { "value": "Order" } },
+    { "key": "paid", "text": { "value": "Paid?" }, "kind": "decision" },
+    { "key": "ship", "text": { "value": "Ship" } }
+  ],
+  "edges": [
+    { "source": "order", "target": "paid" },
+    { "source": "paid", "target": "ship", "text": { "value": "yes" } }
+  ] }
+```
+
+A `key` is local to its graph and carries no identity across documents:
+a cross-reference targets the `graph` node. A vertex and an edge carry no
+`id`, like a `Cell`. `vertices` is in the order a reader meets them, which
+for a sequence is the order of the participants. A wire that joins more
+than two components is a vertex of its own, of kind `"junction"`: an edge
+always has two ends.
+
+**`origin`** says how far to trust the structure:
+
+| Value | The structure comes from |
+|---|---|
+| `declared` | the author, or the package that drew it, said it |
+| `parsed` | a diagram language in the document was read |
+| `measured` | the drawing was read: positions, strokes, texts |
+
+It is not part of the content hash (§10): how a structure became known
+does not change what the document says.
+
+A drawing that is neither a graph nor a chart — a block on a slope, a
+Venn diagram, a cross-section — stays a `figure` with a `description`
+and `raw` (§6.7). In a captioned figure, a `graph` or a `chart` is a
+child of the `figure`, as an `image` is, and `figure.description` keeps
+its meaning: the author's own words for a reader who cannot see it. A
+producer does not repeat the structure there.
+
+### 6.14 `chart`
+
+Values against axes.
+
+| Field | Type | Description |
+|---|---|---|
+| `origin` | string \| null | As for a [`graph`](#613-graph). The values of a `"measured"` chart are approximate. |
+| `axes` | array of `Axis` | |
+| `series` | array of `Series` | |
+
+An `Axis` has a `key` (string, required, unique in the chart), a `text`
+(`RichText` \| null), a `unit` (string \| null) and a `scale` (string \|
+null, an open vocabulary: `linear`, `log`, `time`, `category`). A
+`Series` has a `text`, a `kind` (`"line"`, `"bar"`, `"scatter"`, `"area"`,
+`"pie"`…) and `points`.
+
+A point is an array with **one value per axis**, in the order of `axes`:
+a number, a string, or null where the value is missing. A string is a
+category, or a date in ISO 8601 on a `time` axis; a `linear` or a `log`
+axis takes none. A slice of a pie is a point on one category axis and
+one value axis.
+
+```json
+{ "type": "chart", "origin": "measured",
+  "axes": [
+    { "key": "x", "text": { "value": "Hours" } },
+    { "key": "y", "text": { "value": "Bacteria" }, "unit": "million" }
+  ],
+  "series": [
+    { "text": { "value": "With glucose" }, "kind": "line",
+      "points": [[0, 1], [2, 2], [4, 5]] }
+  ] }
+```
+
+A dataset printed as a table beside its chart stays a `table` of the same
+figure (§6.7); a producer does not write the same values twice.
+
 ## 7. Rendering (SDK, non-normative)
 
 The CND **format** does not mandate any rendering method: nodes are pure
@@ -902,7 +1017,12 @@ renders what it supports and leaves the text of anything else unchanged.
   every cell holds inline-renderable content (one paragraph, or an
   image), otherwise as an HTML table, or as linearized rows under the
   text-only option. A `layout` is flattened: cell contents in reading
-  order, row by row. A `math` block renders as a fenced block with the
+  order, row by row. A `graph` renders as one list item per edge
+  (`Paid? → Ship (yes)`), numbered when `ordered`, then what the edges do
+  not say: which vertices each one contains, the vertices of each kind,
+  and those no edge names. A `chart` renders as a GFM table, or as one
+  list item per series when it is `"measured"`, with `≈` before its
+  points (docs/proposals/0014). A `math` block renders as a fenced block with the
   info string `math`, holding its source when that source is LaTeX and
   its `text` otherwise. `doc.status`, `doc.version` and `doc.extra`
   render wherever the other document metadata does. A `links` edge with
@@ -978,13 +1098,14 @@ the file records the order they chose.
 **Containers.** A node's nested nodes sit in its **slots**: the
 `children` of a `heading`, `quote`, `figure` or `admonition`; the
 `children` of each entry of the `items` of a `list` or `terms`; the
-`children` of each entry of the `cells` of a `table` or `layout`. Items
-and cells are not nodes: a walk never yields them, and they add no depth
+`children` of each entry of the `cells` of a `table` or `layout`; the
+`children` of each entry of the `vertices` of a `graph`. Items, cells
+and vertices are not nodes: a walk never yields them, and they add no depth
 level — a paragraph in a cell sits one level below the table, and its
 parent is the table.
 
 **Walk order (normative).** Depth-first over `nodes`: each node is
-yielded before its nested nodes; a node's items or cells are entered in
+yielded before its nested nodes; a node's items, cells or vertices are entered in
 list order, each entry's `children` in list order. Because the tree is in
 reading order (§2), the walk order *is* reading order. A consumer may
 prune a subtree; pruning does not change the positions of the nodes
@@ -994,9 +1115,9 @@ still visited, which are document facts rather than walk artifacts.
 sits:
 
 - `slot` — the kind of list the node is in: `"children"`, `"items"`,
-  `"cells"` or `"footnotes"` (the top-level content of a footnote), or
+  `"cells"`, `"vertices"` or `"footnotes"` (the top-level content of a footnote), or
   null at the top level of the body;
-- `slot_index` — the index of the item, the cell, or the footnote in its
+- `slot_index` — the index of the item, the cell, the vertex, or the footnote in its
   pool; null for `"children"` and at the top level of the body;
 - `path` — the node's full position, the sequence of field names and
   list indexes from the root of the CND to the node, written with `/`:
@@ -1081,7 +1202,7 @@ reports.
 
 | Invariant | Rule | Where |
 |---|---|---|
-| `cnd_version` is the version the validator implements (`"0.5.0"` for this revision) | `cnd-version-unsupported` | §11 |
+| `cnd_version` is the version the validator implements (`"0.6.0"` for this revision) | `cnd-version-unsupported` | §11 |
 | Global id uniqueness: body nodes, footnote content nodes, bibliography and footnote entries | `id-not-unique` | §2 |
 | Global label uniqueness, footnote content nodes included | `label-not-unique` | §2 |
 | Every label-keyed edge resolves (`links` is out of scope) | `link-unresolved` | §5 |
@@ -1093,6 +1214,11 @@ reports.
 | `code` and `math` marks are atomic: no mark or edge span reaches inside one | `mark-atomic-crossed` | §4.1, Marks |
 | Every `heading_path` is its nearest enclosing heading's path plus one element | `heading-path-mismatch` | §6.1 |
 | No grid position of a `table` or `layout` is covered by more than one cell, spans included | `cell-overlap` | §6.3 |
+| The `key` of a vertex is unique in its `graph`, the `key` of an axis in its `chart` | `key-not-unique` | §6.13, §6.14 |
+| Every `source`, `target` and `parent` names a vertex of the same `graph` | `vertex-unresolved` | §6.13 |
+| No vertex contains itself, directly or through its `parent` chain | `vertex-parent-cycle` | §6.13 |
+| A point has one value per axis | `chart-point-size` | §6.14 |
+| A point has no string on a `linear` or a `log` axis | `chart-point-type` | §6.14 |
 | Pagination is all-or-nothing, footnote content nodes included | `pagination-partial` | §2.2 |
 | Every bibliography entry meets the content floor | `bib-entry-empty` | §5.1 |
 | No `doc.extra` key repeats a `DocMetadata` field name | `doc-extra-shadows-field` | §3 |
@@ -1142,7 +1268,8 @@ serialization is where a hand-rolled implementation silently diverges.
 **Defaults are dropped.** A field that the schema declares with a
 default and that holds exactly that default is removed from the hashable
 value: `null`, `[]` and `{}` where those are the defaults, `false` for
-`ordered` and `is_header`, `1` for `rowspan` and `colspan` (the full
+`ordered` and `is_header`, `1` for `rowspan` and `colspan`, `"forward"`
+for `direction` (the full
 list is in §6, *Defaults*, and every one is a `default` in the schema). The rule
 applies at every level the schema models — inside a `RichText`, a
 `Mark`, a `Cell`, a `ListItem`, a `DocDate` — but not inside a free-form
@@ -1153,7 +1280,8 @@ therefore hash the same, and a future version that adds an optional
 field does not move an existing hash.
 
 **Node hash.** Over a node's own fields, **excluding** `id`, `location`,
-`numbering` and every nested node. `id`, `location` and `numbering` are
+`numbering`, the `origin` of a `graph` or a `chart`, and every nested
+node. `id`, `location` and `numbering` are
 resolved presentation state — computed for display, and changing without
 the authored content changing. The excluded `numbering` is the case
 that would break silently: inserting a heading renumbers every node
@@ -1161,8 +1289,8 @@ after it, so a hash covering `numbering` would report each of them as
 changed.
 
 Nested nodes are excluded wherever they sit: the node's own `children`,
-and the `children` of each entry of its `items` (list and term items)
-and its `cells`. The entries themselves stay in the hash — a list item's
+and the `children` of each entry of its `items` (list and term items),
+its `cells` and its `vertices`. The entries themselves stay in the hash — a list item's
 `number` and `checked`, a term's `term`, a cell's coordinates, spans and
 header flag — so adding an item or a cell changes the container's hash,
 while editing the paragraph inside an item changes only the paragraph's.
@@ -1200,7 +1328,7 @@ referencing reasons, not because they are metadata.
 
 **The exclusion list is a principle plus a list**, maintained as the
 field set evolves rather than frozen: *exclude resolved presentation
-state and nested nodes, hash everything else.*
+state, provenance and nested nodes, hash everything else.*
 
 **Conformance.** The fixture corpus carries `CND → expected hash`
 vectors (`fixtures/hashes.json`), and `cnd hash` recomputes them, so an
@@ -1215,7 +1343,7 @@ that. Pairing nodes across builds is reconciliation's problem
 ## 11. Versioning
 
 CNDs declare the format version they conform to via `cnd_version`;
-this revision of the specification is `"0.5.0"`. Every change to the node
+this revision of the specification is `"0.6.0"`. Every change to the node
 schema is a PR against this repository (`cnd-sdk`), tagged as a new
 release; consumers pin to a tag.
 
@@ -1225,6 +1353,11 @@ anything — field names, node shapes, hashes — and design choices are
 made on merit, not on how much they preserve. Pinning a release tag is
 what keeps a consumer safe in the meantime. No upgrader is promised
 between pre-1.0 versions.
+
+**0.6.0** adds the `graph` and `chart` nodes (§6.13, §6.14,
+docs/proposals/0014). Nothing else moves: a `"0.5.0"` CND restamped
+`"0.6.0"` is valid and keeps every hash. A consumer that reads the closed
+set of node types has two more to handle.
 
 **0.5.0** redesigns the node model (docs/proposals/0013): prose becomes
 `RichText` with standoff marks (§4.1), the four link families move from
@@ -1274,7 +1407,7 @@ non-normative until it has proven itself; any promotion is a separate ADR.
 Its schema is `schema/cnd-declaration.schema.json`, generated from the
 same models as the CND schema (docs/adr/0004), and it carries its own
 `declaration_version`, versioned independently of `cnd_version`. The
-reference builder accepts declaration version `"0.2.0"` only: an older
+reference builder accepts declaration version `"0.3.0"` only: an older
 declaration, such as a `"0.1.0"` one, is refused with a version error that
 names the version found and the one supported, before its shape is
 checked.
@@ -1311,7 +1444,7 @@ Because the declaration is authored by hand, an **unknown field is
 rejected rather than dropped** — a `capton` typed for `caption` raises
 instead of vanishing, so the mistake surfaces exactly where it is meant
 to be corrected. (This strictness reaches every object of a declaration:
-its own models — nodes, list items, term items, cells, footnotes,
+its own models — nodes, list items, term items, cells, vertices, footnotes,
 bibliography entries, `numbering` and the top level — and the value
 objects it shares with the CND — a `RichText`, a mark, a link edge, the
 document metadata — whose schema closes them too. Only the free-form

@@ -1,0 +1,444 @@
+{
+  "cnd_version": "0.6.0",
+  "id": "abf2513c-b1ac-57d2-afa7-391f219b8c03",
+  "built_at": "2026-12-25T00:00:00Z",
+  "doc": {
+    "title": "Graphs and charts"
+  },
+  "nodes": [
+    {
+      "type": "figure",
+      "id": "feb58621-9790-51c3-8778-854b5df5ef8e",
+      "label": "fig-order",
+      "location": {
+        "page": 1
+      },
+      "caption": {
+        "value": "From order to delivery"
+      },
+      "numbering": {
+        "value": "1",
+        "name": "Figure"
+      },
+      "children": [
+        {
+          "type": "graph",
+          "kind": "flowchart",
+          "origin": "declared",
+          "vertices": [
+            {
+              "key": "order",
+              "text": {
+                "value": "Order"
+              }
+            },
+            {
+              "key": "paid",
+              "text": {
+                "value": "Paid?",
+                "marks": [
+                  {
+                    "kind": "strong",
+                    "start": 0,
+                    "end": 4
+                  }
+                ]
+              },
+              "kind": "decision"
+            },
+            {
+              "key": "ship",
+              "text": {
+                "value": "Ship"
+              }
+            }
+          ],
+          "edges": [
+            {
+              "source": "order",
+              "target": "paid"
+            },
+            {
+              "source": "paid",
+              "target": "ship",
+              "text": {
+                "value": "yes"
+              }
+            }
+          ],
+          "id": "baeb7a5e-6426-5aa9-8379-2d69e958c992",
+          "location": {
+            "page": 1
+          }
+        }
+      ]
+    },
+    {
+      "type": "figure",
+      "id": "d9805c05-f1e2-5c49-ab2f-10180fc5d9ee",
+      "label": "fig-login",
+      "location": {
+        "page": 1
+      },
+      "caption": {
+        "value": "A login, message by message"
+      },
+      "numbering": {
+        "value": "2",
+        "name": "Figure"
+      },
+      "children": [
+        {
+          "type": "graph",
+          "kind": "sequence",
+          "origin": "parsed",
+          "ordered": true,
+          "vertices": [
+            {
+              "key": "u",
+              "text": {
+                "value": "User"
+              },
+              "kind": "actor"
+            },
+            {
+              "key": "s",
+              "text": {
+                "value": "Server"
+              }
+            }
+          ],
+          "edges": [
+            {
+              "source": "u",
+              "target": "s",
+              "text": {
+                "value": "password"
+              }
+            },
+            {
+              "source": "s",
+              "target": "s",
+              "text": {
+                "value": "checks it"
+              }
+            },
+            {
+              "source": "s",
+              "target": "u",
+              "text": {
+                "value": "token"
+              },
+              "kind": "reply"
+            }
+          ],
+          "id": "861be1ae-437a-5fbd-ba02-29ef4308066e",
+          "location": {
+            "page": 1
+          }
+        }
+      ]
+    },
+    {
+      "type": "figure",
+      "id": "2d7518f4-90f6-589a-becf-eb73df84f511",
+      "label": "fig-filter",
+      "location": {
+        "page": 1
+      },
+      "caption": {
+        "value": "A low-pass filter"
+      },
+      "numbering": {
+        "value": "3",
+        "name": "Figure"
+      },
+      "children": [
+        {
+          "type": "graph",
+          "kind": "circuit",
+          "origin": "measured",
+          "vertices": [
+            {
+              "key": "v1",
+              "text": {
+                "value": "Vin"
+              },
+              "kind": "source"
+            },
+            {
+              "key": "r1",
+              "text": {
+                "value": "10 kΩ"
+              },
+              "kind": "resistor"
+            },
+            {
+              "key": "r2",
+              "text": {
+                "value": "10 kΩ"
+              },
+              "kind": "resistor"
+            },
+            {
+              "key": "gnd",
+              "kind": "ground"
+            }
+          ],
+          "edges": [
+            {
+              "source": "v1",
+              "target": "r1",
+              "direction": "none",
+              "source_port": "+"
+            },
+            {
+              "source": "r1",
+              "target": "r2",
+              "direction": "none"
+            },
+            {
+              "source": "r2",
+              "target": "gnd",
+              "direction": "none"
+            }
+          ],
+          "id": "1a4400dc-03e9-58e3-87b5-a6ec2617900a",
+          "location": {
+            "page": 1
+          }
+        }
+      ]
+    },
+    {
+      "type": "figure",
+      "id": "b86a0b07-5b7e-50e6-b610-7a38183e4bd8",
+      "label": "fig-cell",
+      "location": {
+        "page": 1
+      },
+      "caption": {
+        "value": "What a cell holds"
+      },
+      "numbering": {
+        "value": "4",
+        "name": "Figure"
+      },
+      "children": [
+        {
+          "type": "graph",
+          "origin": "measured",
+          "vertices": [
+            {
+              "key": "cell",
+              "text": {
+                "value": "Cell"
+              }
+            },
+            {
+              "key": "nucleus",
+              "text": {
+                "value": "Nucleus"
+              },
+              "parent": "cell"
+            },
+            {
+              "key": "nucleolus",
+              "text": {
+                "value": "Nucleolus"
+              },
+              "parent": "nucleus"
+            },
+            {
+              "key": "note",
+              "text": {
+                "value": "Membrane"
+              },
+              "children": [
+                {
+                  "type": "paragraph",
+                  "id": "c95cd514-b0f7-5571-879b-73ade00c0773",
+                  "text": {
+                    "value": "Two layers of lipids."
+                  },
+                  "location": {
+                    "page": 1
+                  }
+                },
+                {
+                  "type": "paragraph",
+                  "id": "34ef55e9-4936-5df0-a7c9-f06aed3b06dd",
+                  "text": {
+                    "value": "Lets water through."
+                  },
+                  "location": {
+                    "page": 1
+                  }
+                }
+              ]
+            }
+          ],
+          "id": "6697e4fa-d592-5b7b-bb5c-44e90e01aa78",
+          "location": {
+            "page": 1
+          }
+        }
+      ]
+    },
+    {
+      "type": "figure",
+      "id": "0c634671-7bbe-503b-8337-d14ff4c786a0",
+      "label": "fig-growth",
+      "location": {
+        "page": 1
+      },
+      "caption": {
+        "value": "Bacteria over time"
+      },
+      "numbering": {
+        "value": "5",
+        "name": "Figure"
+      },
+      "children": [
+        {
+          "type": "chart",
+          "origin": "measured",
+          "axes": [
+            {
+              "key": "x",
+              "text": {
+                "value": "Hours"
+              },
+              "scale": "linear"
+            },
+            {
+              "key": "y",
+              "text": {
+                "value": "Bacteria"
+              },
+              "unit": "million",
+              "scale": "linear"
+            }
+          ],
+          "series": [
+            {
+              "text": {
+                "value": "With glucose"
+              },
+              "kind": "line",
+              "points": [
+                [
+                  0,
+                  1
+                ],
+                [
+                  2,
+                  2
+                ],
+                [
+                  4,
+                  5.5
+                ],
+                [
+                  6,
+                  null
+                ]
+              ]
+            },
+            {
+              "text": {
+                "value": "Without"
+              },
+              "kind": "line",
+              "points": [
+                [
+                  0,
+                  1
+                ],
+                [
+                  6,
+                  1.5
+                ]
+              ]
+            }
+          ],
+          "id": "83a7e9f0-72c3-5909-9f63-fdce60b6adf1",
+          "location": {
+            "page": 1
+          }
+        }
+      ]
+    },
+    {
+      "type": "figure",
+      "id": "774a316c-de30-586d-9976-2c39e2bf1dff",
+      "label": "fig-sales",
+      "location": {
+        "page": 1
+      },
+      "caption": {
+        "value": "Sales by year"
+      },
+      "numbering": {
+        "value": "6",
+        "name": "Figure"
+      },
+      "children": [
+        {
+          "type": "chart",
+          "origin": "declared",
+          "axes": [
+            {
+              "key": "year",
+              "text": {
+                "value": "Year"
+              },
+              "scale": "category"
+            },
+            {
+              "key": "sold",
+              "text": {
+                "value": "Sold"
+              },
+              "unit": "k€"
+            }
+          ],
+          "series": [
+            {
+              "text": {
+                "value": "Paris"
+              },
+              "kind": "bar",
+              "points": [
+                [
+                  "2024",
+                  12
+                ],
+                [
+                  "2025",
+                  18.5
+                ]
+              ]
+            },
+            {
+              "text": {
+                "value": "Lyon"
+              },
+              "kind": "bar",
+              "points": [
+                [
+                  "2025",
+                  7
+                ]
+              ]
+            }
+          ],
+          "id": "fe41c0f2-a652-5ce2-b1d7-04a1ed3b3038",
+          "location": {
+            "page": 1
+          }
+        }
+      ]
+    }
+  ]
+}

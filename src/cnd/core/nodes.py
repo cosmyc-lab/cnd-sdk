@@ -45,6 +45,13 @@ callout headed by the title, or by the kind)."""
 KNOWN_TABLE_KINDS = frozenset({"data", "content"})
 """Known ``table.kind`` values (open vocabulary; ``None`` = unstated)."""
 
+KNOWN_ORIGINS = frozenset({"declared", "parsed", "measured"})
+"""Known ``origin`` values of a ``graph`` or a ``chart`` (open vocabulary;
+``None`` = unstated)."""
+
+KNOWN_AXIS_SCALES = frozenset({"linear", "log", "time", "category"})
+"""Known ``ChartAxis.scale`` values (open vocabulary; ``None`` = unstated)."""
+
 
 class NodeBase(ClosedModel):
     """Shared fields for every node. The link families live in the node's
@@ -208,6 +215,86 @@ class LayoutNode(NodeBase):
     cells: list[Cell] = Field(default=[])
 
 
+class GraphVertex(ClosedModel):
+    """One thing of a ``graph``. ``key`` is unique in the graph and is what
+    an edge or a ``parent`` names; it carries no identity across documents.
+    ``kind`` is an open vocabulary (``decision``, ``actor``, ``resistor``).
+    ``children`` holds block nodes the vertex contains, such as the
+    attributes of a class."""
+
+    key: str
+    text: RichText | None = None
+    kind: str | None = None
+    parent: str | None = None
+    children: list["CndNode"] = Field(default=[])
+
+
+class GraphEdge(ClosedModel):
+    """One tie between two vertices, each named by its ``key``. A port is
+    the place on the vertex the edge meets (``control``, ``anode``)."""
+
+    source: str
+    target: str
+    source_port: str | None = None
+    target_port: str | None = None
+    direction: Literal["forward", "both", "none"] = "forward"
+    text: RichText | None = None
+    kind: str | None = None
+
+
+class GraphNode(NodeBase):
+    """Things tied together: a flowchart, a tree, a circuit, a molecule.
+    ``ordered`` says that the order of ``edges`` carries meaning (the
+    messages of a sequence). ``origin`` says how the structure is known
+    and is not part of the content hash."""
+
+    type: Literal["graph"]
+    kind: str | None = None
+    origin: str | None = None
+    ordered: bool = False
+    vertices: list[GraphVertex] = Field(default=[])
+    edges: list[GraphEdge] = Field(default=[])
+
+
+class ChartAxis(ClosedModel):
+    """One axis of a ``chart``. ``key`` is unique in the chart. ``scale``
+    is an open vocabulary (``KNOWN_AXIS_SCALES``; ``None`` = unstated)."""
+
+    key: str
+    text: RichText | None = None
+    unit: str | None = None
+    scale: str | None = None
+
+
+PointValue = Union[
+    Annotated[int, Field(strict=True)],
+    Annotated[float, Field(strict=True, allow_inf_nan=False)],
+    str,
+    None,
+]
+"""A point's value on one axis: a number, a word or a date, or ``None``
+where the value is missing."""
+
+
+class ChartSeries(ClosedModel):
+    """One series of a ``chart``. A point has one value per axis, in the
+    order of the chart's ``axes``."""
+
+    text: RichText | None = None
+    kind: str | None = None
+    points: list[list[PointValue]] = Field(default=[])
+
+
+class ChartNode(NodeBase):
+    """Values against axes. ``origin`` reads as on ``GraphNode``: the
+    values of a ``"measured"`` chart are approximate."""
+
+    type: Literal["chart"]
+    origin: str | None = None
+    axes: list[ChartAxis] = Field(default=[])
+    series: list[ChartSeries] = Field(default=[])
+
+
 CndNode = Annotated[
     Union[
         HeadingNode,
@@ -222,11 +309,22 @@ CndNode = Annotated[
         TermsNode,
         TableNode,
         LayoutNode,
+        GraphNode,
+        ChartNode,
     ],
     Field(discriminator="type"),
 ]
 
-for _model in (HeadingNode, QuoteNode, FigureNode, AdmonitionNode, ListItem, TermItem, Cell):
+for _model in (
+    HeadingNode,
+    QuoteNode,
+    FigureNode,
+    AdmonitionNode,
+    ListItem,
+    TermItem,
+    Cell,
+    GraphVertex,
+):
     _model.model_rebuild()
 
 
@@ -242,6 +340,12 @@ def texts_of(node: "CndNode") -> list[RichText]:
         return [node.title] if node.title is not None else []
     if isinstance(node, TermsNode):
         return [item.term for item in node.items]
+    if isinstance(node, GraphNode):
+        parts = [*node.vertices, *node.edges]
+        return [part.text for part in parts if part.text is not None]
+    if isinstance(node, ChartNode):
+        parts = [*node.axes, *node.series]
+        return [part.text for part in parts if part.text is not None]
     return []
 
 
@@ -274,8 +378,8 @@ class NodeTraverseContext:
     nodes that are still visited.
 
     - ``slot``/``slot_index`` — where the node's list sits in its parent:
-      ``"children"`` (index ``None``), ``"items"`` or ``"cells"`` with the
-      entry index, ``"footnotes"`` with the pool index, ``None`` at the top
+      ``"children"`` (index ``None``), ``"items"``, ``"cells"`` or
+      ``"vertices"`` with the entry index, ``"footnotes"`` with the pool index, ``None`` at the top
       level.
     - ``path`` — the node's full position, e.g.
       ``("nodes", 0, "children", 4, "cells", 2, "children", 0)``. It feeds
@@ -310,8 +414,9 @@ StopPredicate = Callable[[CndNode, NodeTraverseContext], bool]
 @dataclass(frozen=True)
 class ChildSlot:
     """One list of nested nodes inside a container, and where it sits:
-    ``field`` is ``"children"``, ``"items"`` or ``"cells"``; ``index`` is
-    the item or cell index (``None`` for ``"children"``)."""
+    ``field`` is ``"children"``, ``"items"``, ``"cells"`` or
+    ``"vertices"``; ``index`` is the index of the item, the cell or the
+    vertex (``None`` for ``"children"``)."""
 
     field: str
     index: int | None
@@ -327,6 +432,8 @@ def child_slots(node: "CndNode") -> list[ChildSlot]:
         return [ChildSlot("items", i, item.children) for i, item in enumerate(node.items)]
     if isinstance(node, (TableNode, LayoutNode)):
         return [ChildSlot("cells", i, cell.children) for i, cell in enumerate(node.cells)]
+    if isinstance(node, GraphNode):
+        return [ChildSlot("vertices", i, v.children) for i, v in enumerate(node.vertices)]
     return []
 
 

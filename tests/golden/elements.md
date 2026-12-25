@@ -6,7 +6,7 @@ version: "1.2"
 extra:
   "client": "ACME"
   "reference": "PRJ-042"
-cnd_version: "0.5.0"
+cnd_version: "0.6.0"
 built_at: "2026-10-13T00:00:00+00:00"
 ---
 

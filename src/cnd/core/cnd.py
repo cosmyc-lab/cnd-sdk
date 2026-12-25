@@ -19,7 +19,7 @@ from cnd.core.nodes import (
 from cnd.core.text import RichText
 
 
-CND_VERSION = "0.5.0"
+CND_VERSION = "0.6.0"
 """The format version this SDK builds and targets (spec/cnd-spec.md).
 
 Stamped into ``Cnd.cnd_version`` by the builder (docs/adr/0019). One

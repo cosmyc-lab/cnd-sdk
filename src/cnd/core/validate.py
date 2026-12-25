@@ -18,7 +18,8 @@ ids unique across the whole CND; labels unique;
 edges resolve in their own domain; ``text_span`` inside its text; marks
 in bounds, canonically ordered, merged per kind and never reaching into
 an atomic mark; each ``heading_path`` consistent with the tree; no two
-cells of a grid covering the same position; pagination all-or-nothing;
+cells of a grid covering the same position; the keys of a graph and the
+points of a chart; pagination all-or-nothing;
 bibliography floor; no ``doc.extra`` key repeating a named metadata
 field.
 
@@ -33,7 +34,16 @@ from bisect import bisect_left
 from dataclasses import dataclass
 
 from cnd.core.cnd import CND_VERSION, BibEntry, Cnd, DocMetadata, Footnote
-from cnd.core.nodes import Cell, CndNode, HeadingNode, LayoutNode, TableNode, texts_of
+from cnd.core.nodes import (
+    Cell,
+    ChartNode,
+    CndNode,
+    GraphNode,
+    HeadingNode,
+    LayoutNode,
+    TableNode,
+    texts_of,
+)
 from cnd.core.text import ATOMIC_MARK_KINDS, LinkRef, RichText
 
 # The lifted bibliographic fields; an entry satisfies the content floor
@@ -85,6 +95,8 @@ def validate(cnd: Cnd) -> list[Violation]:
     violations += _check_marks(cnd)
     violations += _check_heading_paths(cnd)
     violations += _check_cell_grids(cnd)
+    violations += _check_graphs(cnd)
+    violations += _check_charts(cnd)
     violations += _check_pagination(cnd)
     violations += _check_bibliography_floor(cnd)
     violations += _check_doc_extra(cnd)
@@ -448,6 +460,84 @@ def _check_cell_grids(cnd: Cnd) -> list[Violation]:
                 )
             )
     return violations
+
+
+def _check_graphs(cnd: Cnd) -> list[Violation]:
+    """The keys of a ``graph`` hold together: each vertex has its own, every
+    edge and ``parent`` names one, and no vertex contains itself."""
+    violations: list[Violation] = []
+    for visit in cnd.iter_all():
+        node = visit.node
+        if not isinstance(node, GraphNode):
+            continue
+        where = f"graph {node.id}"
+        keys = [vertex.key for vertex in node.vertices]
+        known = set(keys)
+        for key in _repeated(keys):
+            violations.append(
+                Violation("key-not-unique", f"two vertices have the key {key!r}", where)
+            )
+        named = [(f"edge {i}", key) for i, e in enumerate(node.edges) for key in (e.source, e.target)]
+        named += [
+            (f"the parent of vertex {vertex.key!r}", vertex.parent)
+            for vertex in node.vertices
+            if vertex.parent is not None
+        ]
+        for owner, key in named:
+            if key not in known:
+                violations.append(
+                    Violation("vertex-unresolved", f"{owner} names no vertex: {key!r}", where)
+                )
+        parents = {vertex.key: vertex.parent for vertex in node.vertices}
+        settled: set[str] = set()
+        for start in parents:
+            seen: list[str] = []
+            key: str | None = start
+            while key is not None and key in parents and key not in settled:
+                if key in seen:
+                    loop = " in ".join(repr(k) for k in [*seen[seen.index(key) :], key])
+                    violations.append(Violation("vertex-parent-cycle", loop, where))
+                    break
+                seen.append(key)
+                key = parents[key]
+            settled.update(seen)
+    return violations
+
+
+def _check_charts(cnd: Cnd) -> list[Violation]:
+    """Every point of a ``chart`` has one value per axis, and a word only
+    where the axis takes one: not on a ``linear`` or a ``log`` axis."""
+    violations: list[Violation] = []
+    for visit in cnd.iter_all():
+        node = visit.node
+        if not isinstance(node, ChartNode):
+            continue
+        where = f"chart {node.id}"
+        for key in _repeated([axis.key for axis in node.axes]):
+            violations.append(Violation("key-not-unique", f"two axes have the key {key!r}", where))
+        for i, series in enumerate(node.series):
+            for j, point in enumerate(series.points):
+                at = f"point {j} of series {i}"
+                if len(point) != len(node.axes):
+                    message = f"{at} has {len(point)} values for {len(node.axes)} axes"
+                    violations.append(Violation("chart-point-size", message, where))
+                    continue
+                for axis, value in zip(node.axes, point):
+                    if isinstance(value, str) and axis.scale in ("linear", "log"):
+                        message = f"{at} has the text {value!r} on the {axis.scale} axis {axis.key!r}"
+                        violations.append(Violation("chart-point-type", message, where))
+    return violations
+
+
+def _repeated(keys: list[str]) -> list[str]:
+    """Each key met more than once, in the order it is first repeated."""
+    seen: set[str] = set()
+    again: dict[str, None] = {}
+    for key in keys:
+        if key in seen:
+            again[key] = None
+        seen.add(key)
+    return list(again)
 
 
 def _overlapping_cells(cells: list[Cell]) -> list[tuple[int, int]]:

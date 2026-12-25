@@ -27,7 +27,7 @@ from cnd.core.text import CiteRef, FootnoteRef, LinkRef, NodeRef, Numbering
 
 def _cnd(nodes, footnotes=()) -> Cnd:
     return Cnd(
-        cnd_version="0.5.0",
+        cnd_version="0.6.0",
         built_at=datetime(2026, 11, 5, tzinfo=timezone.utc),
         doc=DocMetadata(title="T"),
         nodes=nodes,
@@ -287,7 +287,7 @@ def test_the_default_conversion_links_references() -> None:
     anchors their targets; ``ghost`` resolves to nothing and keeps its
     ``[label]``."""
     assert _convert(_document()) == (
-        '---\ntitle: "T"\ncnd_version: "0.5.0"\n'
+        '---\ntitle: "T"\ncnd_version: "0.6.0"\n'
         'built_at: "2026-11-05T00:00:00+00:00"\n---\n\n'
         '## Intro\n\nPlain words.\n\n## <a id="method"></a>2 Method\n\n'
         "see [Section 2](#method)\n\nas drawn\n[fig:arch](#fig:arch)\n\nlost\n[ghost]\n\n"

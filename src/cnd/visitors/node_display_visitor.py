@@ -12,9 +12,11 @@ from typing_extensions import override
 from cnd.core.cnd import Cnd
 from cnd.core.nodes import (
     AdmonitionNode,
+    ChartNode,
     CndNode,
     CodeNode,
     FigureNode,
+    GraphNode,
     HeadingNode,
     ImageNode,
     LayoutNode,
@@ -27,7 +29,7 @@ from cnd.core.nodes import (
     TermsNode,
     texts_of,
 )
-from cnd.core.node_text import blocks_plain_text, render_table_markdown
+from cnd.core.node_text import blocks_plain_text, render_table_markdown, structure_text
 from cnd.core.render import MarkdownRenderer, NodeRenderer
 from cnd.core.text import CiteRef, FootnoteRef, LinkRef, NodeRef, Numbering, RichText
 from cnd.display.theme import (
@@ -176,6 +178,33 @@ class NodeDisplayVisitor(BaseVisitor):
         title = node.label or f"layout ({len(node.cells)} cells)"
         details = {"cells": str(len(node.cells))}
         self._render_node("layout", node, ctx, self._preview(title), details)
+
+    @override
+    def visit_graph(self, node: GraphNode, ctx: NodeTraverseContext) -> None:
+        self._counts["graph"] += 1
+        details = {"vertices": str(len(node.vertices)), "edges": str(len(node.edges))}
+        self._render_structure("graph", node, ctx, node.kind, details)
+
+    @override
+    def visit_chart(self, node: ChartNode, ctx: NodeTraverseContext) -> None:
+        self._counts["chart"] += 1
+        details = {"axes": str(len(node.axes)), "series": str(len(node.series))}
+        self._render_structure("chart", node, ctx, None, details)
+
+    def _render_structure(
+        self,
+        name: str,
+        node: GraphNode | ChartNode,
+        ctx: NodeTraverseContext,
+        kind: str | None,
+        details: dict[str, str],
+    ) -> None:
+        for field, value in (("kind", kind), ("origin", node.origin)):
+            if value:
+                details[field] = value
+        details.update(_marks_detail(node))
+        title = structure_text(node) or node.label or name
+        self._render_node(name, node, ctx, self._preview(title), details)
 
     @override
     def visit_quote(self, node: QuoteNode, ctx: NodeTraverseContext) -> None:

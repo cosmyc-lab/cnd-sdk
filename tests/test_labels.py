@@ -44,7 +44,7 @@ def _cnd(labels: list[str], *, supplement: str | None = None) -> Cnd:
            for i, label in enumerate(labels)],
     )
     return Cnd(
-        cnd_version="0.5.0",
+        cnd_version="0.6.0",
         built_at=datetime(2026, 10, 13, tzinfo=timezone.utc),
         doc=DocMetadata(title="T"),
         nodes=[para(text), *targets],

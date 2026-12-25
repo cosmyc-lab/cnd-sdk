@@ -68,7 +68,7 @@ def cite_notes(case: int, n: int, *labels: str) -> dict:
 
 def cnd(nodes: list[dict]) -> dict:
     return {
-        "cnd_version": "0.5.0",
+        "cnd_version": "0.6.0",
         "built_at": "2026-07-23T00:00:00Z",
         "doc": {"title": "Reconcile fixture"},
         "nodes": nodes,

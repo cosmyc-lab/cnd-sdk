@@ -17,13 +17,15 @@ from the same producer over the same source.
    hash the same, and a future optional field cannot move an existing
    hash.
 2. *Nested nodes are excluded.* A node's hash is node-local: the
-   ``children`` of the node and of its list items, term items and cells
-   are not part of it. The tree is covered by ``content_hash``.
+   ``children`` of the node and of its list items, term items, cells and
+   graph vertices are not part of it. The tree is covered by ``content_hash``.
 3. *Resolved presentation state is excluded:* the node ``id``, its
    ``location`` and its ``numbering`` (inserting a heading renumbers
    everything after it, so a hash covering ``numbering`` would report
    every following node as changed), and the CND's ``built_at``,
    ``source`` and ``cnd_version``.
+4. *How a structure became known is excluded:* the ``origin`` of a
+   ``graph`` or a ``chart`` (docs/proposals/0014).
 
 **Canonicalisation.** RFC 8785 (JCS) over the hashable subset, with
 strings normalised to Unicode NFC first. Both are external references
@@ -50,8 +52,10 @@ ALGORITHM = "sha256"
 # Resolved presentation state — computed for display, changes without the
 # authored content changing.
 _EXCLUDED_NODE_FIELDS = frozenset({"id", "location", "numbering"})
+# How the structure of a graph or a chart became known: not what it says.
+_PROVENANCE_FIELDS = frozenset({"origin"})
 # Container entries whose `children` hold nested nodes (principle 2).
-_CONTAINER_ENTRY_FIELDS = ("items", "cells")
+_CONTAINER_ENTRY_FIELDS = ("items", "cells", "vertices")
 
 
 def node_hash(node: CndNode) -> str:
@@ -62,13 +66,15 @@ def node_hash(node: CndNode) -> str:
     same, and a future optional field cannot move an existing hash.
 
     **Node-local.** Every nested node is excluded, wherever it sits — the
-    node's ``children`` and the ``children`` of its list items, term items
-    and cells. A list whose item text changed has not itself changed; the
+    node's ``children`` and the ``children`` of its list items, term
+    items, cells and vertices. A list whose item text changed has not itself changed; the
     item's paragraph has. Only those structural keys are stripped: a
     ``children`` key inside ``state_metadata`` is content.
     """
     payload = node.model_dump(
-        mode="json", exclude=_EXCLUDED_NODE_FIELDS, exclude_defaults=True
+        mode="json",
+        exclude=_EXCLUDED_NODE_FIELDS | _PROVENANCE_FIELDS,
+        exclude_defaults=True,
     )
     payload.pop("children", None)
     for field in _CONTAINER_ENTRY_FIELDS:

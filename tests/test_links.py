@@ -22,7 +22,7 @@ from factories import cell
 
 def _cnd(nodes) -> Cnd:
     return Cnd(
-        cnd_version="0.5.0",
+        cnd_version="0.6.0",
         built_at=datetime(2026, 10, 13, tzinfo=timezone.utc),
         doc=DocMetadata(title="T"),
         nodes=nodes,

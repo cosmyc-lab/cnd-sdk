@@ -49,12 +49,16 @@ from cnd.core.node_text import (
     NodeTextMode,
     attr_value,
     cell_plain_text,
+    chart_lines,
+    chart_rows,
     format_figure_placeholder,
+    graph_lines,
     header_row_text,
     header_rows,
     is_inline_cell,
     render_table_markdown,
     row_labels_text,
+    structure_text,
     table_node_placeholder,
     table_shape,
     wants_inline_table,
@@ -63,9 +67,11 @@ from cnd.core.nodes import (
     KNOWN_ADMONITION_KINDS,
     AdmonitionNode,
     Cell,
+    ChartNode,
     CndNode,
     CodeNode,
     FigureNode,
+    GraphNode,
     HeadingNode,
     ImageNode,
     LayoutNode,
@@ -113,6 +119,8 @@ def _summary_text(node: CndNode) -> str:
     counts as the word ``table``)."""
     if isinstance(node, TableNode):
         return str(node.type)
+    if isinstance(node, (GraphNode, ChartNode)):
+        return structure_text(node)
     parts = [text.value for text in texts_of(node)]
     if isinstance(node, (CodeNode, MathNode)):
         parts.append(node.text)
@@ -253,6 +261,10 @@ class NodeRenderer(ABC):
                 return self.render_admonition(node)
             case LayoutNode():
                 return self.render_layout(node)
+            case GraphNode():
+                return self.render_graph(node)
+            case ChartNode():
+                return self.render_chart(node)
             case _:
                 assert_never(node)
 
@@ -295,6 +307,12 @@ class NodeRenderer(ABC):
 
     @abstractmethod
     def render_layout(self, node: LayoutNode) -> str: ...
+
+    @abstractmethod
+    def render_graph(self, node: GraphNode) -> str: ...
+
+    @abstractmethod
+    def render_chart(self, node: ChartNode) -> str: ...
 
 
 _CLOSING_HASHES = re.compile(r"(?:^|(?<=[ \t]))(#+)[ \t]*$")
@@ -788,6 +806,37 @@ class MarkdownRenderer(NodeRenderer):
     def render_layout(self, node: LayoutNode) -> str:
         cells = sorted(node.cells, key=lambda cell: (cell.row, cell.col))
         return self._blocks([child for cell in cells for child in cell.children])
+
+    def render_graph(self, node: GraphNode) -> str:
+        """One item per edge, then what the edges do not say
+        (``graph_lines``); a numbered list when the order carries meaning.
+        The blocks a vertex holds stand under its line."""
+        items: list[str] = []
+        lines = graph_lines(node, self._label, self._plain)
+        for index, line in enumerate(lines, start=1):
+            is_step = node.ordered and index <= len(node.edges)
+            marker = f"{index}. " if is_step else "- "
+            blocks = self._blocks(line.children)
+            content = f"{line.text}\n\n{blocks}" if blocks else line.text
+            items.append(_indented(content, marker, " " * len(marker)))
+        steps = len(node.edges) if node.ordered else 0
+        groups = ["\n".join(items[:steps]), "\n".join(items[steps:])]
+        return "\n\n".join(group for group in groups if group)
+
+    def render_chart(self, node: ChartNode) -> str:
+        """A table where the values are stated and fit one (``chart_rows``),
+        else the axes and one line per series (``chart_lines``)."""
+        rows = chart_rows(node, self._label, self._plain)
+        if rows is None:
+            return "\n".join(f"- {line}" for line in chart_lines(node, self._label, self._plain))
+        out = ["| " + " | ".join(value.replace("|", "\\|") for value in row) + " |" for row in rows]
+        out.insert(1, "| " + " | ".join("---" for _ in rows[0]) + " |")
+        return "\n".join(out)
+
+    def _label(self, text: RichText) -> str:
+        """A short text inside a line: a line break would end the item."""
+        folded = text.value.replace("\r", " ").replace("\n", " ")
+        return self._inline_markdown(text.model_copy(update={"value": folded}), single_line=True)
 
     def render_table(self, node: TableNode) -> str:
         if not wants_inline_table(node, self.tables) or not node.cells:

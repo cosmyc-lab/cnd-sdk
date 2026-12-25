@@ -77,7 +77,7 @@ def _text(node) -> str | None:
 
 def _cnd(nodes, *, bibliography=(), footnotes=()) -> Cnd:
     return Cnd(
-        cnd_version="0.5.0",
+        cnd_version="0.6.0",
         built_at=datetime(2026, 7, 23),
         doc=DocMetadata(title="T"),
         nodes=list(nodes),
@@ -662,7 +662,7 @@ class TestConformanceVectors:
 
 def _doc(nodes, **kwargs) -> Cnd:
     return Cnd(
-        cnd_version="0.5.0",
+        cnd_version="0.6.0",
         built_at=datetime(2026, 7, 23),
         doc=DocMetadata(title="T"),
         nodes=nodes,

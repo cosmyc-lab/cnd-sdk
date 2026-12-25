@@ -51,8 +51,8 @@ diagram, a sequence of messages, a food web, a circuit, a molecule.
     { "key": "ship", "text": { "value": "Ship" } }
   ],
   "edges": [
-    { "from": "order", "to": "paid" },
-    { "from": "paid", "to": "ship", "text": { "value": "yes" } }
+    { "source": "order", "target": "paid" },
+    { "source": "paid", "target": "ship", "text": { "value": "yes" } }
   ]
 }
 ```
@@ -70,7 +70,7 @@ null), `kind` (open vocabulary: `decision`, `actor`, `resistor`), `parent`
 (the `key` of the vertex that contains it, or null), `children` (nodes the
 vertex holds: the attributes of a class as a list, a small table).
 
-**`Edge`**: `from`, `to` (keys), `from_port`, `to_port` (string or null: the
+**`Edge`**: `source`, `target` (keys), `source_port`, `target_port` (string or null: the
 place on the vertex the edge meets, such as `anode`, `control`, `target` or
 the field of a table), `direction` (`forward`, `both` or `none`;
 defaults to `forward`), `text` (`RichText` or null), `kind` (open
@@ -106,11 +106,12 @@ Values against axes.
 | Field | Type | Meaning |
 |---|---|---|
 | `origin` | string \| null | As for `graph` |
-| `axes` | array of `Axis` | `key`, `text`, `unit`, `scale` (`linear`, `log`, `category`) |
+| `axes` | array of `Axis` | `key`, `text`, `unit`, `scale` (open: `linear`, `log`, `time`, `category`) |
 | `series` | array of `Series` | `text`, `kind` (open: `line`, `bar`, `scatter`, `area`, `pie`), `points` |
 
 A point has one value per axis, in the order of `axes`: a number, a string
-on a `category` axis, or null for a missing value. A slice of a pie is a
+on a `category` axis, an ISO 8601 date on a `time` axis, or null for a
+missing value. A slice of a pie is a
 point on one category axis and one value axis.
 
 A dataset printed as a table beside its chart stays a `table` child of the
@@ -133,7 +134,7 @@ figure. A producer does not write the same values twice.
 | Value | The structure comes from |
 |---|---|
 | `declared` | the author, or the package that drew it, said it |
-| `source` | a diagram language in the document was parsed (DOT, Mermaid) |
+| `parsed` | a diagram language in the document was read (DOT, Mermaid) |
 | `measured` | the drawing was read: positions, strokes, texts |
 
 Values of a `measured` chart are approximate, and a renderer writes them so
@@ -172,7 +173,7 @@ the call shows the drawing and nothing else.
   (`Order → Paid?`, `Paid? → Ship (yes)`), then the vertices no edge names.
   A chart is one line per series, or a table when `origin` is not
   `measured`.
-- **Validation**: keys are unique; `from`, `to` and `parent` name a vertex;
+- **Validation**: keys are unique; `source`, `target` and `parent` name a vertex;
   `parent` has no cycle; a point has as many values as there are axes.
 - **Hashing** covers every field but `origin`: how a structure became
   known does not change what the document says.
@@ -207,9 +208,23 @@ CND without these nodes stays valid and keeps its hashes.
 - **A node per kind** (`flowchart`, `circuit`, …). The list never ends;
   `kind` says it without a schema change.
 
-## Open questions
+## What the reference implementation settled
 
-1. Does a `sequence` need its participants' order? `vertices` keeps it, but
-   the spec would have to say so.
-2. Is `origin` a field of these two nodes, or of every node a producer can
-   infer?
+The models, the schema, the renderers and the validator were written with
+this proposal, and changed it in three places:
+
+- The ends of an edge are `source` and `target`, not `from` and `to`:
+  `from` is a reserved word in several languages, and every binding would
+  have needed an alias.
+- `origin` says `parsed`, not `source`, now that `source` names an end.
+- Two vertices with the same words are told apart by their `key` in the
+  rendered text (`10 kΩ (r1) — 10 kΩ (r2)`). Without it a circuit with two
+  equal resistors reads as one resistor tied to itself.
+
+The order of `vertices` is the order a reader meets them, so a sequence
+keeps its participants' order without a field for it.
+
+## Open question
+
+Is `origin` a field of these two nodes, or of every node a producer can
+infer?

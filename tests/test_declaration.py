@@ -16,6 +16,7 @@ import yaml
 from jsonschema import Draft202012Validator
 from pydantic import ValidationError
 
+from cnd.core.cnd import CND_VERSION
 from cnd.declaration import (
     DECLARATION_VERSION,
     DeclParagraphNode,
@@ -309,7 +310,7 @@ class TestVersioning:
         """ADR 0019 §3: versioned independently of `cnd_version`, so the
         first evolution does not break every producer silently."""
         assert "declaration_version" in _committed_schema()["properties"]
-        assert DECLARATION_VERSION != "0.3.0"
+        assert DECLARATION_VERSION != CND_VERSION
 
     def test_the_version_is_required_like_cnd_version(self) -> None:
         """Absence must mean "unknown → error", not "latest" — the silent

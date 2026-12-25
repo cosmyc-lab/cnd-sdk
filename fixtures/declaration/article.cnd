@@ -1,7 +1,7 @@
 {
-  "id": "d00360f6-e9d2-4afd-b931-8dbde74d0110",
-  "cnd_version": "0.5.0",
-  "built_at": "2026-10-14T09:30:22.343724Z",
+  "id": "3251cb94-801d-4cd4-8687-8d8bb3aa0fa9",
+  "cnd_version": "0.6.0",
+  "built_at": "2026-12-25T18:46:33.574027Z",
   "source": {
     "type": "markdown",
     "hash": "sha256:1f0a9c7e5b2d84e6",
@@ -20,7 +20,7 @@
   },
   "nodes": [
     {
-      "id": "e1a17fb4-f0a1-4231-b478-0e4583127dbe",
+      "id": "159c9bc7-6ccf-4b3d-97ff-624665473389",
       "label": "sec-handshake",
       "type": "heading",
       "level": 1,
@@ -32,7 +32,7 @@
       ],
       "children": [
         {
-          "id": "4e3131d5-2dc7-4fbf-b8ef-5fc76157f8b5",
+          "id": "3185a90f-3ebe-4f67-b96a-37d76604cd9b",
           "type": "paragraph",
           "text": {
             "value": "The client opens with a version token, as the listing shows, following Rivest. See the note on opacity.",
@@ -66,7 +66,7 @@
           }
         },
         {
-          "id": "1571fb75-9ac5-4df5-8f7d-692f2e8045d7",
+          "id": "59f41c03-f5d6-4dd9-9b71-97fb5c5c5058",
           "type": "paragraph",
           "text": {
             "value": "The handshake is specified at example.org.",
@@ -82,7 +82,7 @@
           }
         },
         {
-          "id": "ca664790-c544-4873-a07f-795f9758e081",
+          "id": "5ea620b0-17a6-4840-bf90-d4c953e350f9",
           "label": "lst-open",
           "type": "figure",
           "kind": "code",
@@ -91,7 +91,7 @@
           },
           "children": [
             {
-              "id": "e35dc54f-4aed-4b0e-9db7-bbfd148f2a42",
+              "id": "cba7f308-2bfd-4e7e-83e5-427b2b20e6c6",
               "type": "code",
               "text": "OPEN v1\n",
               "lang": "text",
@@ -100,7 +100,7 @@
           ]
         },
         {
-          "id": "2bf31c37-ffa6-44a5-8b50-7560d158d88b",
+          "id": "6987ee47-4a16-4e20-9f0a-53357cb721b4",
           "type": "list",
           "ordered": true,
           "items": [
@@ -108,7 +108,7 @@
               "number": 1,
               "children": [
                 {
-                  "id": "0811ad51-3bf8-4c05-9284-eaeda129a8a0",
+                  "id": "8e757347-291c-4396-b514-07f742d4a6ad",
                   "type": "paragraph",
                   "text": {
                     "value": "Negotiate the version."
@@ -120,21 +120,21 @@
               "number": 2,
               "children": [
                 {
-                  "id": "017a5f8f-dc7a-415b-874c-07bbaee81515",
+                  "id": "a73639a2-6836-47c5-88af-5774dcfe6a9a",
                   "type": "paragraph",
                   "text": {
                     "value": "Exchange capabilities."
                   }
                 },
                 {
-                  "id": "3fe4e946-4eb4-43b2-8e8c-0b77563fcc01",
+                  "id": "bf209c1b-9bc1-4107-b0e6-c03ac2f13e33",
                   "type": "list",
                   "items": [
                     {
                       "checked": true,
                       "children": [
                         {
-                          "id": "ab9c4cb8-c959-41eb-8727-bd2323fc1cd6",
+                          "id": "237708bc-e87f-4e45-af39-b27c6abc6341",
                           "type": "paragraph",
                           "text": {
                             "value": "Compression"
@@ -146,7 +146,7 @@
                       "checked": false,
                       "children": [
                         {
-                          "id": "aac8298a-2b77-414f-b9bd-961125d4cf31",
+                          "id": "6f3a8e85-6014-44ba-8b50-4ac925c19885",
                           "type": "paragraph",
                           "text": {
                             "value": "Encryption"
@@ -162,7 +162,7 @@
               "number": 3,
               "children": [
                 {
-                  "id": "8f663766-cf4e-40ba-8801-cce8ad8f8c70",
+                  "id": "a6b1b201-0978-40f4-8c4b-4e60568709f2",
                   "type": "paragraph",
                   "text": {
                     "value": "Confirm."
@@ -173,7 +173,7 @@
           ]
         },
         {
-          "id": "549cdfa0-9e62-469b-97e4-aaa2e3c1c743",
+          "id": "48fdeb33-6bb0-4f25-a88f-a7998b338b15",
           "type": "admonition",
           "kind": "note",
           "title": {
@@ -181,7 +181,7 @@
           },
           "children": [
             {
-              "id": "a4c17cfd-26f9-4a32-9f12-a206cb57f251",
+              "id": "6a6524f7-40bc-4b19-96d0-cf6c86703867",
               "type": "paragraph",
               "text": {
                 "value": "Intermediaries never read the token."
@@ -194,7 +194,7 @@
   ],
   "bibliography": [
     {
-      "id": "744225b1-5195-41e4-aba4-82dbf1a9dcd8",
+      "id": "0909bf23-02e3-44aa-bb75-c91d77989e68",
       "label": "rivest1978",
       "type": "article",
       "authors": [
@@ -207,11 +207,11 @@
   ],
   "footnotes": [
     {
-      "id": "f8e700b4-f7f5-4bd0-98a6-6f1e006adc58",
+      "id": "bcf646e7-3aff-4b9e-a84a-cd922f04740a",
       "label": "fn-token",
       "children": [
         {
-          "id": "b3b0758a-7b93-483e-900c-ac6661083f84",
+          "id": "f879b208-5913-4fee-9efa-8346fd4d79aa",
           "type": "paragraph",
           "text": {
             "value": "The version token is opaque to intermediaries."

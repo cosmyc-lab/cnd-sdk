@@ -194,3 +194,56 @@ def test_code_title_bracket_is_removed_after(tmp_path: Path) -> None:
     )
     assert states["inside"] == {"code-title": "main.py"}
     assert states["after"] == {}
+
+
+@needs_typst
+def test_graph_says_its_vertices_and_edges_in_one_shape(tmp_path: Path) -> None:
+    body = (
+        "#cnd.graph(\n"
+        '  vertices: (order: "Order", paid: (text: "Paid?", kind: "decision")),\n'
+        '  edges: (("order", "paid"), ("paid", "ship", "yes"), '
+        '(source: "ship", target: "order", direction: "none")),\n'
+        f"  [drawing {_probe('in')}],\n)\n"
+    )
+    states = _compile(tmp_path, body + _probe("after") + "\n")
+    assert states["in"] == {
+        "graph": {
+            "kind": None,
+            "ordered": False,
+            "vertices": [
+                {"key": "order", "text": "Order"},
+                {"key": "paid", "text": "Paid?", "kind": "decision"},
+                {"key": "ship", "text": "ship"},
+            ],
+            "edges": [
+                {"source": "order", "target": "paid"},
+                {"source": "paid", "target": "ship", "text": "yes"},
+                {"source": "ship", "target": "order", "direction": "none"},
+            ],
+        }
+    }
+    assert states["after"] == {}
+
+
+@needs_typst
+def test_chart_says_its_axes_and_series_in_one_shape(tmp_path: Path) -> None:
+    body = (
+        "#cnd.chart(\n"
+        '  axes: ("Hours", (text: "Bacteria", unit: "million")),\n'
+        '  series: (("With", ((0, 1), (2, 2.5))), (kind: "bar", points: ((1, none),))),\n'
+        f"  [plot {_probe('in')}],\n)\n"
+    )
+    states = _compile(tmp_path, body + _probe("after") + "\n")
+    assert states["in"] == {
+        "chart": {
+            "axes": [
+                {"key": "0", "text": "Hours"},
+                {"key": "1", "text": "Bacteria", "unit": "million"},
+            ],
+            "series": [
+                {"text": "With", "points": [[0, 1], [2, 2.5]]},
+                {"kind": "bar", "points": [[1, None]]},
+            ],
+        }
+    }
+    assert states["after"] == {}

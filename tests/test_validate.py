@@ -41,7 +41,7 @@ FIXTURES = Path(__file__).parent.parent / "fixtures"
 
 def _cnd(nodes, **kwargs) -> Cnd:
     return Cnd(
-        cnd_version="0.5.0",
+        cnd_version="0.6.0",
         built_at=datetime(2026, 7, 22),
         doc=DocMetadata(title="T"),
         nodes=nodes,
@@ -250,7 +250,7 @@ class TestReporting:
 
 def _doc(nodes, **kw):
     return Cnd(
-        cnd_version="0.5.0",
+        cnd_version="0.6.0",
         built_at=datetime(2026, 10, 13),
         doc=kw.pop("doc", DocMetadata(title="T")),
         nodes=nodes,
@@ -372,7 +372,7 @@ class TestCndVersion:
         [violation] = validate(cnd)
         assert violation.rule == "cnd-version-unsupported"
         assert version in violation.where
-        assert "0.5.0" in violation.message
+        assert "0.6.0" in violation.message
 
     def test_the_current_version_is_fine(self) -> None:
         assert validate(_cnd([])) == []

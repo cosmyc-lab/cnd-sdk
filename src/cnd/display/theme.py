@@ -31,6 +31,8 @@ NODE_STYLE: dict[str, tuple[str, str]] = {
     "heading": ("#8a55f2", "H"),
     "quote": ("#8a8c1a", "Q"),
     "layout": ("#5b7083", "Ly"),
+    "graph": ("#2f7d6b", "Gr"),
+    "chart": ("#a0622d", "Ch"),
     "list": ("#9085e9", "L"),
     "math": ("#e66767", "M"),
     "paragraph": ("#008300", "P"),
