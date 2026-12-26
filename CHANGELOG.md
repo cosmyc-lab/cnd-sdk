@@ -9,6 +9,8 @@ the minor version, fixes bump the patch version).
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-26
+
 The CND format moves to **0.6.0**: it gains a `graph` and a `chart` node
 (docs/proposals/0014, spec §6.13 and §6.14). A 0.5.0 CND restamped 0.6.0
 is valid and keeps its hashes. **Breaking** for a consumer that lists the

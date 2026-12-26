@@ -190,6 +190,15 @@ class TestChartMarkdown:
         assert out.endswith(" of 200 points")
         assert MarkdownRenderer(chart_points=200).render(node) == md(node)
 
+    def test_a_long_curve_of_dates_is_told_at_some_of_its_points(self) -> None:
+        days = [f"2026-{month:02}-{day:02}" for month in range(1, 13) for day in range(1, 29)]
+        points = [[day, 100 if i == 40 else i % 7] for i, day in enumerate(days)]
+        node = chart([ChartAxis(key="x", scale="time"), CELLS], [ChartSeries(points=points)])
+        out = MarkdownRenderer(chart_points=12).render(node)
+        assert "| 2026-01-01 | 0 |" in out and f"| {days[40]} | 100 |" in out
+        assert out.index("2026-01-01") < out.index(days[40]) < out.index("2026-12-28")
+        assert out.endswith(" of 336 points")
+
     def test_categories_are_never_dropped(self) -> None:
         node = chart([HOURS, CELLS], [ChartSeries(points=[[f"c{i}", i] for i in range(30)])])
         assert MarkdownRenderer(chart_points=5).render(node) == md(node)
