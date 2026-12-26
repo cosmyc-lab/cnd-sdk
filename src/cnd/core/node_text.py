@@ -409,10 +409,13 @@ def thinned_chart(node: ChartNode, limit: int) -> ChartNode:
     """The chart with about ``limit`` places of its first axis at most, for
     a reader who needs the shape of a curve and not its every point. Each
     series keeps its first, last, lowest and highest point; the others are
-    taken at a regular pace, the same for every series. A chart whose first
-    axis names categories is left whole."""
+    taken at a regular pace, the same for every series. The first axis must
+    have an order: numbers, or the dates of a ``time`` axis. One that names
+    categories is left whole."""
     places = dict.fromkeys(p[0] for series in node.series for p in series.points if p)
-    if len(places) <= limit or not all(isinstance(place, (int, float)) for place in places):
+    is_time = bool(node.axes) and node.axes[0].scale == "time"
+    ordered = (str,) if is_time else (int, float)
+    if len(places) <= limit or not all(isinstance(place, ordered) for place in places):
         return node
     kept: set[int | float | str | None] = set()
     for series in node.series:
