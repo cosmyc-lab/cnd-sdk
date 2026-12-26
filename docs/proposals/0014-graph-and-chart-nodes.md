@@ -1,6 +1,6 @@
 ---
 title: Graph and chart nodes
-status: draft
+status: implemented
 date: 2026-12-25
 tags: [schema, graph, chart, figure, authoring]
 related: [0006, 0023, 0024, 0030]
@@ -11,7 +11,7 @@ superseded-by: null
 
 ## Status
 
-Draft. Proposal 0013 left "graph and canvas nodes for diagrams and charts"
+Implemented, in format 0.6.0. Proposal 0013 left "graph and canvas nodes for diagrams and charts"
 out of scope and named `figure.raw` with `figure.description` as the
 stopgap. This proposal replaces the stopgap with two nodes: `graph` for
 things tied together and `chart` for values on axes. A picture that is
@@ -241,7 +241,8 @@ these nodes do not hold:
 The order of `vertices` is the order a reader meets them, so a sequence
 keeps its participants' order without a field for it.
 
-## Open question
+## Where `origin` stands
 
-Is `origin` a field of these two nodes, or of every node a producer can
-infer?
+`origin` is a field of these two nodes only. They are the ones a producer
+infers from strokes; a paragraph or a table is given. Another node can gain
+the field later, as an optional one, without touching these.
