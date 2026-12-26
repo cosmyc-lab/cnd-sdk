@@ -63,9 +63,15 @@ from cnd.core.cnd import CND_VERSION, BibEntry, Cnd, Footnote
 from cnd.core.nodes import (
     AdmonitionNode,
     Cell,
+    ChartAxis,
+    ChartNode,
+    ChartSeries,
     CndNode,
     CodeNode,
     FigureNode,
+    GraphEdge,
+    GraphNode,
+    GraphVertex,
     HeadingNode,
     ImageNode,
     LayoutNode,
@@ -85,9 +91,11 @@ from cnd.declaration import (
     DECLARATION_VERSION,
     DeclAdmonitionNode,
     DeclCell,
+    DeclChartNode,
     DeclCodeNode,
     Declaration,
     DeclFigureNode,
+    DeclGraphNode,
     DeclHeadingNode,
     DeclImageNode,
     DeclLayoutNode,
@@ -284,6 +292,53 @@ class _Builder:
             case DeclLayoutNode():
                 return LayoutNode(
                     type="layout", cells=self._cells(node.cells, heading_path), **base
+                )
+            case DeclGraphNode():
+                return GraphNode(
+                    type="graph",
+                    kind=node.kind,
+                    origin=node.origin,
+                    ordered=node.ordered,
+                    vertices=[
+                        GraphVertex(
+                            key=vertex.key,
+                            text=_text(vertex.text),
+                            kind=vertex.kind,
+                            parent=vertex.parent,
+                            children=self.nodes(vertex.children, heading_path),
+                        )
+                        for vertex in node.vertices
+                    ],
+                    edges=[
+                        GraphEdge(
+                            source=edge.source,
+                            target=edge.target,
+                            source_port=edge.source_port,
+                            target_port=edge.target_port,
+                            direction=edge.direction,
+                            text=_text(edge.text),
+                            kind=edge.kind,
+                        )
+                        for edge in node.edges
+                    ],
+                    **base,
+                )
+            case DeclChartNode():
+                return ChartNode(
+                    type="chart",
+                    title=_text(node.title),
+                    origin=node.origin,
+                    axes=[
+                        ChartAxis(
+                            key=axis.key, text=_text(axis.text), unit=axis.unit, scale=axis.scale
+                        )
+                        for axis in node.axes
+                    ],
+                    series=[
+                        ChartSeries(text=_text(s.text), kind=s.kind, points=s.points)
+                        for s in node.series
+                    ],
+                    **base,
                 )
             case _:  # pragma: no cover — the discriminated union is closed
                 raise TypeError(f"unknown declaration node type: {type(node)!r}")

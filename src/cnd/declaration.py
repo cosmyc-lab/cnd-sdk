@@ -57,6 +57,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validat
 # Authored-content value objects, shared verbatim with the CND: they carry
 # no id and no presentation state, so there is nothing to strip.
 from cnd.core.cnd import DocDate, DocMetadata, SourceInfo
+from cnd.core.nodes import PointValue
 from cnd.core.text import (
     CiteRef,
     FootnoteRef,
@@ -67,10 +68,11 @@ from cnd.core.text import (
     RichText,
 )
 
-DECLARATION_VERSION = "0.2.0"
+DECLARATION_VERSION = "0.3.0"
 """The version of the declaration schema (ADR 0019 §3).
 
-Versioned independently of ``cnd_version``. ``0.2.0`` is the first
+Versioned independently of ``cnd_version``. ``0.3.0`` adds the ``graph``
+and ``chart`` nodes (docs/proposals/0014). ``0.2.0`` was the first
 breaking change: texts became rich text, node-level link families moved
 into them, ``number`` and ``counter_label`` became ``numbering.name``, and
 list items, term items, cells and footnotes hold nodes
@@ -274,6 +276,59 @@ class DeclLayoutNode(DeclNodeBase):
     cells: list[DeclCell] = Field(default_factory=list)
 
 
+class DeclGraphVertex(_Strict):
+    """One thing of a declared ``graph``; what it holds is nodes."""
+
+    key: str
+    text: DeclText | None = None
+    kind: str | None = None
+    parent: str | None = None
+    children: list["DeclNode"] = Field(default_factory=list)
+
+
+class DeclGraphEdge(_Strict):
+    source: str
+    target: str
+    source_port: str | None = None
+    target_port: str | None = None
+    direction: Literal["forward", "both", "none"] = "forward"
+    text: DeclText | None = None
+    kind: str | None = None
+
+
+class DeclGraphNode(DeclNodeBase):
+    """``origin`` is the producer's statement, as in the CND; the builder
+    supplies none."""
+
+    type: Literal["graph"]
+    kind: str | None = None
+    origin: str | None = None
+    ordered: bool = False
+    vertices: list[DeclGraphVertex] = Field(default_factory=list)
+    edges: list[DeclGraphEdge] = Field(default_factory=list)
+
+
+class DeclChartAxis(_Strict):
+    key: str
+    text: DeclText | None = None
+    unit: str | None = None
+    scale: str | None = None
+
+
+class DeclChartSeries(_Strict):
+    text: DeclText | None = None
+    kind: str | None = None
+    points: list[list[PointValue]] = Field(default_factory=list)
+
+
+class DeclChartNode(DeclNodeBase):
+    type: Literal["chart"]
+    title: DeclText | None = None
+    origin: str | None = None
+    axes: list[DeclChartAxis] = Field(default_factory=list)
+    series: list[DeclChartSeries] = Field(default_factory=list)
+
+
 DeclNode = Annotated[
     Union[
         DeclHeadingNode,
@@ -288,6 +343,8 @@ DeclNode = Annotated[
         DeclTermsNode,
         DeclTableNode,
         DeclLayoutNode,
+        DeclGraphNode,
+        DeclChartNode,
     ],
     Field(discriminator="type"),
 ]
@@ -300,6 +357,7 @@ for _model in (
     DeclListItem,
     DeclTermItem,
     DeclCell,
+    DeclGraphVertex,
 ):
     _model.model_rebuild()
 
@@ -381,9 +439,15 @@ __all__ = [
     "DeclAdmonitionNode",
     "DeclBibEntry",
     "DeclCell",
+    "DeclChartAxis",
+    "DeclChartNode",
+    "DeclChartSeries",
     "DeclCodeNode",
     "DeclFigureNode",
     "DeclFootnote",
+    "DeclGraphEdge",
+    "DeclGraphNode",
+    "DeclGraphVertex",
     "DeclHeadingNode",
     "DeclImageNode",
     "DeclLayoutNode",

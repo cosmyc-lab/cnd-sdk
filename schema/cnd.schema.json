@@ -1,4 +1,6 @@
 {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cnd.dev/schema/cnd.schema.json",
   "$defs": {
     "AdmonitionNode": {
       "additionalProperties": false,
@@ -64,8 +66,10 @@
             "discriminator": {
               "mapping": {
                 "admonition": "#/$defs/AdmonitionNode",
+                "chart": "#/$defs/ChartNode",
                 "code": "#/$defs/CodeNode",
                 "figure": "#/$defs/FigureNode",
+                "graph": "#/$defs/GraphNode",
                 "heading": "#/$defs/HeadingNode",
                 "image": "#/$defs/ImageNode",
                 "layout": "#/$defs/LayoutNode",
@@ -114,6 +118,12 @@
               },
               {
                 "$ref": "#/$defs/LayoutNode"
+              },
+              {
+                "$ref": "#/$defs/GraphNode"
+              },
+              {
+                "$ref": "#/$defs/ChartNode"
               }
             ]
           },
@@ -284,8 +294,10 @@
             "discriminator": {
               "mapping": {
                 "admonition": "#/$defs/AdmonitionNode",
+                "chart": "#/$defs/ChartNode",
                 "code": "#/$defs/CodeNode",
                 "figure": "#/$defs/FigureNode",
+                "graph": "#/$defs/GraphNode",
                 "heading": "#/$defs/HeadingNode",
                 "image": "#/$defs/ImageNode",
                 "layout": "#/$defs/LayoutNode",
@@ -334,6 +346,12 @@
               },
               {
                 "$ref": "#/$defs/LayoutNode"
+              },
+              {
+                "$ref": "#/$defs/GraphNode"
+              },
+              {
+                "$ref": "#/$defs/ChartNode"
               }
             ]
           },
@@ -346,6 +364,201 @@
         "col"
       ],
       "title": "Cell",
+      "type": "object"
+    },
+    "ChartAxis": {
+      "additionalProperties": false,
+      "description": "One axis of a ``chart``. ``key`` is unique in the chart. ``scale``\nis an open vocabulary (``KNOWN_AXIS_SCALES``; ``None`` = unstated).",
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RichText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit"
+        },
+        "scale": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scale"
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "title": "ChartAxis",
+      "type": "object"
+    },
+    "ChartNode": {
+      "additionalProperties": false,
+      "description": "Values against axes. ``origin`` reads as on ``GraphNode``: the\nvalues of a ``\"measured\"`` chart are approximate.",
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "state_metadata": {
+          "additionalProperties": true,
+          "default": {},
+          "title": "State Metadata",
+          "type": "object"
+        },
+        "location": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NodeLocation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "type": {
+          "const": "chart",
+          "title": "Type",
+          "type": "string"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RichText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Origin"
+        },
+        "axes": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ChartAxis"
+          },
+          "title": "Axes",
+          "type": "array"
+        },
+        "series": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ChartSeries"
+          },
+          "title": "Series",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "type"
+      ],
+      "title": "ChartNode",
+      "type": "object"
+    },
+    "ChartSeries": {
+      "additionalProperties": false,
+      "description": "One series of a ``chart``. A point has one value per axis, in the\norder of the chart's ``axes``.",
+      "properties": {
+        "text": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RichText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Kind"
+        },
+        "points": {
+          "default": [],
+          "items": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "title": "Points",
+          "type": "array"
+        }
+      },
+      "title": "ChartSeries",
       "type": "object"
     },
     "CiteRef": {
@@ -724,8 +937,10 @@
             "discriminator": {
               "mapping": {
                 "admonition": "#/$defs/AdmonitionNode",
+                "chart": "#/$defs/ChartNode",
                 "code": "#/$defs/CodeNode",
                 "figure": "#/$defs/FigureNode",
+                "graph": "#/$defs/GraphNode",
                 "heading": "#/$defs/HeadingNode",
                 "image": "#/$defs/ImageNode",
                 "layout": "#/$defs/LayoutNode",
@@ -774,6 +989,12 @@
               },
               {
                 "$ref": "#/$defs/LayoutNode"
+              },
+              {
+                "$ref": "#/$defs/GraphNode"
+              },
+              {
+                "$ref": "#/$defs/ChartNode"
               }
             ]
           },
@@ -818,8 +1039,10 @@
             "discriminator": {
               "mapping": {
                 "admonition": "#/$defs/AdmonitionNode",
+                "chart": "#/$defs/ChartNode",
                 "code": "#/$defs/CodeNode",
                 "figure": "#/$defs/FigureNode",
+                "graph": "#/$defs/GraphNode",
                 "heading": "#/$defs/HeadingNode",
                 "image": "#/$defs/ImageNode",
                 "layout": "#/$defs/LayoutNode",
@@ -868,6 +1091,12 @@
               },
               {
                 "$ref": "#/$defs/LayoutNode"
+              },
+              {
+                "$ref": "#/$defs/GraphNode"
+              },
+              {
+                "$ref": "#/$defs/ChartNode"
               }
             ]
           },
@@ -913,6 +1142,299 @@
         "label"
       ],
       "title": "FootnoteRef",
+      "type": "object"
+    },
+    "GraphEdge": {
+      "additionalProperties": false,
+      "description": "One tie between two vertices, each named by its ``key``. A port is\nthe place on the vertex the edge meets (``control``, ``anode``).",
+      "properties": {
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        },
+        "source_port": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Port"
+        },
+        "target_port": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Port"
+        },
+        "direction": {
+          "default": "forward",
+          "enum": [
+            "forward",
+            "both",
+            "none"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RichText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Kind"
+        }
+      },
+      "required": [
+        "source",
+        "target"
+      ],
+      "title": "GraphEdge",
+      "type": "object"
+    },
+    "GraphNode": {
+      "additionalProperties": false,
+      "description": "Things tied together: a flowchart, a tree, a circuit, a molecule.\n``ordered`` says that the order of ``edges`` carries meaning (the\nmessages of a sequence). ``origin`` says how the structure is known\nand is not part of the content hash.",
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "state_metadata": {
+          "additionalProperties": true,
+          "default": {},
+          "title": "State Metadata",
+          "type": "object"
+        },
+        "location": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NodeLocation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "type": {
+          "const": "graph",
+          "title": "Type",
+          "type": "string"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Kind"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Origin"
+        },
+        "ordered": {
+          "default": false,
+          "title": "Ordered",
+          "type": "boolean"
+        },
+        "vertices": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/GraphVertex"
+          },
+          "title": "Vertices",
+          "type": "array"
+        },
+        "edges": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/GraphEdge"
+          },
+          "title": "Edges",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "type"
+      ],
+      "title": "GraphNode",
+      "type": "object"
+    },
+    "GraphVertex": {
+      "additionalProperties": false,
+      "description": "One thing of a ``graph``. ``key`` is unique in the graph and is what\nan edge or a ``parent`` names; it carries no identity across documents.\n``kind`` is an open vocabulary (``decision``, ``actor``, ``resistor``).\n``children`` holds block nodes the vertex contains, such as the\nattributes of a class.",
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RichText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Kind"
+        },
+        "parent": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent"
+        },
+        "children": {
+          "default": [],
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "admonition": "#/$defs/AdmonitionNode",
+                "chart": "#/$defs/ChartNode",
+                "code": "#/$defs/CodeNode",
+                "figure": "#/$defs/FigureNode",
+                "graph": "#/$defs/GraphNode",
+                "heading": "#/$defs/HeadingNode",
+                "image": "#/$defs/ImageNode",
+                "layout": "#/$defs/LayoutNode",
+                "list": "#/$defs/ListNode",
+                "math": "#/$defs/MathNode",
+                "paragraph": "#/$defs/ParagraphNode",
+                "quote": "#/$defs/QuoteNode",
+                "table": "#/$defs/TableNode",
+                "terms": "#/$defs/TermsNode"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/HeadingNode"
+              },
+              {
+                "$ref": "#/$defs/ParagraphNode"
+              },
+              {
+                "$ref": "#/$defs/QuoteNode"
+              },
+              {
+                "$ref": "#/$defs/CodeNode"
+              },
+              {
+                "$ref": "#/$defs/MathNode"
+              },
+              {
+                "$ref": "#/$defs/ImageNode"
+              },
+              {
+                "$ref": "#/$defs/FigureNode"
+              },
+              {
+                "$ref": "#/$defs/AdmonitionNode"
+              },
+              {
+                "$ref": "#/$defs/ListNode"
+              },
+              {
+                "$ref": "#/$defs/TermsNode"
+              },
+              {
+                "$ref": "#/$defs/TableNode"
+              },
+              {
+                "$ref": "#/$defs/LayoutNode"
+              },
+              {
+                "$ref": "#/$defs/GraphNode"
+              },
+              {
+                "$ref": "#/$defs/ChartNode"
+              }
+            ]
+          },
+          "title": "Children",
+          "type": "array"
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "title": "GraphVertex",
       "type": "object"
     },
     "HeadingNode": {
@@ -990,8 +1512,10 @@
             "discriminator": {
               "mapping": {
                 "admonition": "#/$defs/AdmonitionNode",
+                "chart": "#/$defs/ChartNode",
                 "code": "#/$defs/CodeNode",
                 "figure": "#/$defs/FigureNode",
+                "graph": "#/$defs/GraphNode",
                 "heading": "#/$defs/HeadingNode",
                 "image": "#/$defs/ImageNode",
                 "layout": "#/$defs/LayoutNode",
@@ -1040,6 +1564,12 @@
               },
               {
                 "$ref": "#/$defs/LayoutNode"
+              },
+              {
+                "$ref": "#/$defs/GraphNode"
+              },
+              {
+                "$ref": "#/$defs/ChartNode"
               }
             ]
           },
@@ -1258,8 +1788,10 @@
             "discriminator": {
               "mapping": {
                 "admonition": "#/$defs/AdmonitionNode",
+                "chart": "#/$defs/ChartNode",
                 "code": "#/$defs/CodeNode",
                 "figure": "#/$defs/FigureNode",
+                "graph": "#/$defs/GraphNode",
                 "heading": "#/$defs/HeadingNode",
                 "image": "#/$defs/ImageNode",
                 "layout": "#/$defs/LayoutNode",
@@ -1308,6 +1840,12 @@
               },
               {
                 "$ref": "#/$defs/LayoutNode"
+              },
+              {
+                "$ref": "#/$defs/GraphNode"
+              },
+              {
+                "$ref": "#/$defs/ChartNode"
               }
             ]
           },
@@ -1686,8 +2224,10 @@
             "discriminator": {
               "mapping": {
                 "admonition": "#/$defs/AdmonitionNode",
+                "chart": "#/$defs/ChartNode",
                 "code": "#/$defs/CodeNode",
                 "figure": "#/$defs/FigureNode",
+                "graph": "#/$defs/GraphNode",
                 "heading": "#/$defs/HeadingNode",
                 "image": "#/$defs/ImageNode",
                 "layout": "#/$defs/LayoutNode",
@@ -1736,6 +2276,12 @@
               },
               {
                 "$ref": "#/$defs/LayoutNode"
+              },
+              {
+                "$ref": "#/$defs/GraphNode"
+              },
+              {
+                "$ref": "#/$defs/ChartNode"
               }
             ]
           },
@@ -1953,8 +2499,10 @@
             "discriminator": {
               "mapping": {
                 "admonition": "#/$defs/AdmonitionNode",
+                "chart": "#/$defs/ChartNode",
                 "code": "#/$defs/CodeNode",
                 "figure": "#/$defs/FigureNode",
+                "graph": "#/$defs/GraphNode",
                 "heading": "#/$defs/HeadingNode",
                 "image": "#/$defs/ImageNode",
                 "layout": "#/$defs/LayoutNode",
@@ -2003,6 +2551,12 @@
               },
               {
                 "$ref": "#/$defs/LayoutNode"
+              },
+              {
+                "$ref": "#/$defs/GraphNode"
+              },
+              {
+                "$ref": "#/$defs/ChartNode"
               }
             ]
           },
@@ -2112,8 +2666,10 @@
         "discriminator": {
           "mapping": {
             "admonition": "#/$defs/AdmonitionNode",
+            "chart": "#/$defs/ChartNode",
             "code": "#/$defs/CodeNode",
             "figure": "#/$defs/FigureNode",
+            "graph": "#/$defs/GraphNode",
             "heading": "#/$defs/HeadingNode",
             "image": "#/$defs/ImageNode",
             "layout": "#/$defs/LayoutNode",
@@ -2162,6 +2718,12 @@
           },
           {
             "$ref": "#/$defs/LayoutNode"
+          },
+          {
+            "$ref": "#/$defs/GraphNode"
+          },
+          {
+            "$ref": "#/$defs/ChartNode"
           }
         ]
       },
@@ -2192,7 +2754,5 @@
     "nodes"
   ],
   "title": "CND",
-  "type": "object",
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://cnd.dev/schema/cnd.schema.json"
+  "type": "object"
 }

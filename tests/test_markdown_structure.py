@@ -54,7 +54,7 @@ def _document() -> Cnd:
         ImageNode(type="image", path="team logo.png", alt="Team logo", **_id()),
     ], number="1.3")
     root = _heading(1, "Plan", [task2, task3], number="1")
-    return Cnd(cnd_version="0.5.0", built_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
+    return Cnd(cnd_version="0.6.0", built_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
                doc=DocMetadata(title="Structure check", authors=[]), nodes=[root])
 
 
@@ -131,7 +131,7 @@ def test_image_with_a_space_in_its_path_is_an_image() -> None:
 def test_nested_ordered_list_parses_as_two_lists() -> None:
     nested = ListNode(type="list", ordered=True, items=[item("a1"), item("a2")], **_id())
     node = ListNode(type="list", ordered=True, items=[item("a", nested), item("b")], **_id())
-    cnd = Cnd(cnd_version="0.5.0", built_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
+    cnd = Cnd(cnd_version="0.6.0", built_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
               doc=DocMetadata(title="Nested", authors=[]), nodes=[node])
     body = MarkdownConverter().convert(cnd).text.split("\n---\n", 1)[1]
     tokens = MarkdownIt("commonmark").enable("table").parse(body)
@@ -140,7 +140,7 @@ def test_nested_ordered_list_parses_as_two_lists() -> None:
 
 def _paragraph_tokens(text: str):
     node = para(text)
-    cnd = Cnd(cnd_version="0.5.0", built_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
+    cnd = Cnd(cnd_version="0.6.0", built_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
               doc=DocMetadata(title="Para", authors=[]), nodes=[node])
     body = MarkdownConverter().convert(cnd).text.split("\n---\n", 1)[1]
     return list(_all(MarkdownIt("commonmark").enable("table").parse(body)))

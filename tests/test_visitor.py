@@ -280,7 +280,7 @@ def _cnd_with_a_note() -> Cnd:
     from cnd.core.nodes import QuoteNode
 
     return Cnd(
-        cnd_version="0.5.0",
+        cnd_version="0.6.0",
         built_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
         doc=DocMetadata(title="T"),
         nodes=[para("body")],

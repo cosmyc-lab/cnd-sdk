@@ -9,7 +9,14 @@ the minor version, fixes bump the patch version).
 
 ## [Unreleased]
 
-The CND format stays **0.5.0**. The specification now states rules it
+The CND format moves to **0.6.0**: it gains a `graph` and a `chart` node
+(docs/proposals/0014, spec §6.13 and §6.14). A 0.5.0 CND restamped 0.6.0
+is valid and keeps its hashes. **Breaking** for a consumer that lists the
+node types, and for a subclass of `NodeRenderer`, which must implement
+`render_graph` and `render_chart`. The declaration moves to **0.3.0** with
+the same two nodes.
+
+The specification also states rules it
 left implicit — closed objects, the heading level and cell coordinate
 minimums, the `text_span` shape, `heading_path` consistency and
 non-overlapping cells (spec §2, §5, §6.1, §6.3, §9) — and the schema and
@@ -26,6 +33,13 @@ footnote or a citation that has a span (docs/adr/0034).
 
 ### Added
 
+- `GraphNode` and `ChartNode`, with `GraphVertex`, `GraphEdge`,
+  `ChartAxis` and `ChartSeries`; their Markdown and HTML rendering, their
+  validation rules, and their declaration forms.
+- `cnd.typ` gains `graph` and `chart`, which say what a drawing means
+  beside the drawing.
+- `MarkdownRenderer(chart_points=...)` shows fewer points of a long curve
+  and says how many it kept.
 - `providing_ref_targets(targets, citations=..., footnotes=...)`: a
   converter also hands over the bibliography and footnote labels it writes
   an anchor or a definition for.

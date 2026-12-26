@@ -1021,6 +1021,92 @@
       "path": "footnotes/1/children/0"
     }
   ],
+  "graph_chart.cnd": [
+    {
+      "id": "feb58621-9790-51c3-8778-854b5df5ef8e",
+      "type": "figure",
+      "depth": 0,
+      "path": "nodes/0"
+    },
+    {
+      "id": "baeb7a5e-6426-5aa9-8379-2d69e958c992",
+      "type": "graph",
+      "depth": 1,
+      "path": "nodes/0/children/0"
+    },
+    {
+      "id": "d9805c05-f1e2-5c49-ab2f-10180fc5d9ee",
+      "type": "figure",
+      "depth": 0,
+      "path": "nodes/1"
+    },
+    {
+      "id": "861be1ae-437a-5fbd-ba02-29ef4308066e",
+      "type": "graph",
+      "depth": 1,
+      "path": "nodes/1/children/0"
+    },
+    {
+      "id": "2d7518f4-90f6-589a-becf-eb73df84f511",
+      "type": "figure",
+      "depth": 0,
+      "path": "nodes/2"
+    },
+    {
+      "id": "1a4400dc-03e9-58e3-87b5-a6ec2617900a",
+      "type": "graph",
+      "depth": 1,
+      "path": "nodes/2/children/0"
+    },
+    {
+      "id": "b86a0b07-5b7e-50e6-b610-7a38183e4bd8",
+      "type": "figure",
+      "depth": 0,
+      "path": "nodes/3"
+    },
+    {
+      "id": "6697e4fa-d592-5b7b-bb5c-44e90e01aa78",
+      "type": "graph",
+      "depth": 1,
+      "path": "nodes/3/children/0"
+    },
+    {
+      "id": "c95cd514-b0f7-5571-879b-73ade00c0773",
+      "type": "paragraph",
+      "depth": 2,
+      "path": "nodes/3/children/0/vertices/3/children/0"
+    },
+    {
+      "id": "34ef55e9-4936-5df0-a7c9-f06aed3b06dd",
+      "type": "paragraph",
+      "depth": 2,
+      "path": "nodes/3/children/0/vertices/3/children/1"
+    },
+    {
+      "id": "0c634671-7bbe-503b-8337-d14ff4c786a0",
+      "type": "figure",
+      "depth": 0,
+      "path": "nodes/4"
+    },
+    {
+      "id": "83a7e9f0-72c3-5909-9f63-fdce60b6adf1",
+      "type": "chart",
+      "depth": 1,
+      "path": "nodes/4/children/0"
+    },
+    {
+      "id": "774a316c-de30-586d-9976-2c39e2bf1dff",
+      "type": "figure",
+      "depth": 0,
+      "path": "nodes/5"
+    },
+    {
+      "id": "fe41c0f2-a652-5ce2-b1d7-04a1ed3b3038",
+      "type": "chart",
+      "depth": 1,
+      "path": "nodes/5/children/0"
+    }
+  ],
   "minimal.cnd": [
     {
       "id": "550e8400-e29b-41d4-a716-446655440001",

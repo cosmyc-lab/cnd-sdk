@@ -19,9 +19,11 @@ from cnd.core.inline import render_inline, wrapped_edges
 from cnd.core.nodes import (
     AdmonitionNode,
     Cell,
+    ChartNode,
     CndNode,
     CodeNode,
     FigureNode,
+    GraphNode,
     HeadingNode,
     ImageNode,
     LayoutNode,
@@ -34,6 +36,7 @@ from cnd.core.nodes import (
     TableNode,
     TermsNode,
 )
+from cnd.core.node_text import chart_lines, chart_rows, graph_lines
 from cnd.core.render import (
     NodeRenderer,
     expand_headings,
@@ -209,6 +212,29 @@ class HtmlNodeRenderer(NodeRenderer):
             f'<div{_anchor(node)} class="cnd-layout" '
             f'style="grid-template-columns: repeat({cols}, 1fr)">{cells}</div>'
         )
+
+    def render_graph(self, node: GraphNode) -> str:
+        items = "".join(
+            f"<li>{line.text}{self._blocks(line.children)}</li>"
+            for line in graph_lines(node, self.render_text, escape)
+        )
+        tag = "ol" if node.ordered else "ul"
+        return f'<{tag}{_anchor(node)} class="cnd-graph">{items}</{tag}>'
+
+    def render_chart(self, node: ChartNode) -> str:
+        title = self.render_text(node.title) if node.title is not None else ""
+        rows = chart_rows(node, self.render_text, escape)
+        if rows is None:
+            lines = chart_lines(node, self.render_text, escape)
+            items = "".join(f"<li>{line}</li>" for line in lines)
+            chart = f'<ul{_anchor(node)} class="cnd-chart">{items}</ul>'
+            return f"<p>{title}</p>{chart}" if title else chart
+        header = "".join(f"<th>{value}</th>" for value in rows[0])
+        body = "".join(
+            "<tr>" + "".join(f"<td>{value}</td>" for value in row) + "</tr>" for row in rows[1:]
+        )
+        title = f"<caption>{title}</caption>" if title else ""
+        return f'<table{_anchor(node)} class="cnd-chart">{title}<tr>{header}</tr>{body}</table>'
 
     def render_quote(self, node: QuoteNode) -> str:
         inner = self._blocks(node.children)

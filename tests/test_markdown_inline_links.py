@@ -27,7 +27,7 @@ from cnd.core.urls import allowed_link_schemes, is_safe_url
 
 def _cnd(nodes, footnotes=()) -> Cnd:
     return Cnd(
-        cnd_version="0.5.0",
+        cnd_version="0.6.0",
         built_at=datetime(2026, 11, 5, tzinfo=timezone.utc),
         doc=DocMetadata(title="T"),
         nodes=nodes,

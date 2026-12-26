@@ -1,4 +1,6 @@
 {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cnd.dev/schema/cnd-declaration.schema.json",
   "$defs": {
     "CiteRef": {
       "additionalProperties": false,
@@ -114,8 +116,10 @@
             "discriminator": {
               "mapping": {
                 "admonition": "#/$defs/DeclAdmonitionNode",
+                "chart": "#/$defs/DeclChartNode",
                 "code": "#/$defs/DeclCodeNode",
                 "figure": "#/$defs/DeclFigureNode",
+                "graph": "#/$defs/DeclGraphNode",
                 "heading": "#/$defs/DeclHeadingNode",
                 "image": "#/$defs/DeclImageNode",
                 "layout": "#/$defs/DeclLayoutNode",
@@ -164,6 +168,12 @@
               },
               {
                 "$ref": "#/$defs/DeclLayoutNode"
+              },
+              {
+                "$ref": "#/$defs/DeclGraphNode"
+              },
+              {
+                "$ref": "#/$defs/DeclChartNode"
               }
             ]
           },
@@ -328,8 +338,10 @@
             "discriminator": {
               "mapping": {
                 "admonition": "#/$defs/DeclAdmonitionNode",
+                "chart": "#/$defs/DeclChartNode",
                 "code": "#/$defs/DeclCodeNode",
                 "figure": "#/$defs/DeclFigureNode",
+                "graph": "#/$defs/DeclGraphNode",
                 "heading": "#/$defs/DeclHeadingNode",
                 "image": "#/$defs/DeclImageNode",
                 "layout": "#/$defs/DeclLayoutNode",
@@ -378,6 +390,12 @@
               },
               {
                 "$ref": "#/$defs/DeclLayoutNode"
+              },
+              {
+                "$ref": "#/$defs/DeclGraphNode"
+              },
+              {
+                "$ref": "#/$defs/DeclChartNode"
               }
             ]
           },
@@ -390,6 +408,189 @@
         "col"
       ],
       "title": "DeclCell",
+      "type": "object"
+    },
+    "DeclChartAxis": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/RichText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Text"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit"
+        },
+        "scale": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scale"
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "title": "DeclChartAxis",
+      "type": "object"
+    },
+    "DeclChartNode": {
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "state_metadata": {
+          "additionalProperties": true,
+          "title": "State Metadata",
+          "type": "object"
+        },
+        "type": {
+          "const": "chart",
+          "title": "Type",
+          "type": "string"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/RichText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Origin"
+        },
+        "axes": {
+          "items": {
+            "$ref": "#/$defs/DeclChartAxis"
+          },
+          "title": "Axes",
+          "type": "array"
+        },
+        "series": {
+          "items": {
+            "$ref": "#/$defs/DeclChartSeries"
+          },
+          "title": "Series",
+          "type": "array"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "DeclChartNode",
+      "type": "object"
+    },
+    "DeclChartSeries": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/RichText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Text"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Kind"
+        },
+        "points": {
+          "items": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "title": "Points",
+          "type": "array"
+        }
+      },
+      "title": "DeclChartSeries",
       "type": "object"
     },
     "DeclCodeNode": {
@@ -537,8 +738,10 @@
             "discriminator": {
               "mapping": {
                 "admonition": "#/$defs/DeclAdmonitionNode",
+                "chart": "#/$defs/DeclChartNode",
                 "code": "#/$defs/DeclCodeNode",
                 "figure": "#/$defs/DeclFigureNode",
+                "graph": "#/$defs/DeclGraphNode",
                 "heading": "#/$defs/DeclHeadingNode",
                 "image": "#/$defs/DeclImageNode",
                 "layout": "#/$defs/DeclLayoutNode",
@@ -587,6 +790,12 @@
               },
               {
                 "$ref": "#/$defs/DeclLayoutNode"
+              },
+              {
+                "$ref": "#/$defs/DeclGraphNode"
+              },
+              {
+                "$ref": "#/$defs/DeclChartNode"
               }
             ]
           },
@@ -624,8 +833,10 @@
             "discriminator": {
               "mapping": {
                 "admonition": "#/$defs/DeclAdmonitionNode",
+                "chart": "#/$defs/DeclChartNode",
                 "code": "#/$defs/DeclCodeNode",
                 "figure": "#/$defs/DeclFigureNode",
+                "graph": "#/$defs/DeclGraphNode",
                 "heading": "#/$defs/DeclHeadingNode",
                 "image": "#/$defs/DeclImageNode",
                 "layout": "#/$defs/DeclLayoutNode",
@@ -674,6 +885,12 @@
               },
               {
                 "$ref": "#/$defs/DeclLayoutNode"
+              },
+              {
+                "$ref": "#/$defs/DeclGraphNode"
+              },
+              {
+                "$ref": "#/$defs/DeclChartNode"
               }
             ]
           },
@@ -685,6 +902,285 @@
         "label"
       ],
       "title": "DeclFootnote",
+      "type": "object"
+    },
+    "DeclGraphEdge": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        },
+        "source_port": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Port"
+        },
+        "target_port": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Port"
+        },
+        "direction": {
+          "default": "forward",
+          "enum": [
+            "forward",
+            "both",
+            "none"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/RichText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Text"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Kind"
+        }
+      },
+      "required": [
+        "source",
+        "target"
+      ],
+      "title": "DeclGraphEdge",
+      "type": "object"
+    },
+    "DeclGraphNode": {
+      "additionalProperties": false,
+      "description": "``origin`` is the producer's statement, as in the CND; the builder\nsupplies none.",
+      "properties": {
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Label"
+        },
+        "state_metadata": {
+          "additionalProperties": true,
+          "title": "State Metadata",
+          "type": "object"
+        },
+        "type": {
+          "const": "graph",
+          "title": "Type",
+          "type": "string"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Kind"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Origin"
+        },
+        "ordered": {
+          "default": false,
+          "title": "Ordered",
+          "type": "boolean"
+        },
+        "vertices": {
+          "items": {
+            "$ref": "#/$defs/DeclGraphVertex"
+          },
+          "title": "Vertices",
+          "type": "array"
+        },
+        "edges": {
+          "items": {
+            "$ref": "#/$defs/DeclGraphEdge"
+          },
+          "title": "Edges",
+          "type": "array"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "title": "DeclGraphNode",
+      "type": "object"
+    },
+    "DeclGraphVertex": {
+      "additionalProperties": false,
+      "description": "One thing of a declared ``graph``; what it holds is nodes.",
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/RichText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Text"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Kind"
+        },
+        "parent": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent"
+        },
+        "children": {
+          "items": {
+            "discriminator": {
+              "mapping": {
+                "admonition": "#/$defs/DeclAdmonitionNode",
+                "chart": "#/$defs/DeclChartNode",
+                "code": "#/$defs/DeclCodeNode",
+                "figure": "#/$defs/DeclFigureNode",
+                "graph": "#/$defs/DeclGraphNode",
+                "heading": "#/$defs/DeclHeadingNode",
+                "image": "#/$defs/DeclImageNode",
+                "layout": "#/$defs/DeclLayoutNode",
+                "list": "#/$defs/DeclListNode",
+                "math": "#/$defs/DeclMathNode",
+                "paragraph": "#/$defs/DeclParagraphNode",
+                "quote": "#/$defs/DeclQuoteNode",
+                "table": "#/$defs/DeclTableNode",
+                "terms": "#/$defs/DeclTermsNode"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/$defs/DeclHeadingNode"
+              },
+              {
+                "$ref": "#/$defs/DeclParagraphNode"
+              },
+              {
+                "$ref": "#/$defs/DeclQuoteNode"
+              },
+              {
+                "$ref": "#/$defs/DeclCodeNode"
+              },
+              {
+                "$ref": "#/$defs/DeclMathNode"
+              },
+              {
+                "$ref": "#/$defs/DeclImageNode"
+              },
+              {
+                "$ref": "#/$defs/DeclFigureNode"
+              },
+              {
+                "$ref": "#/$defs/DeclAdmonitionNode"
+              },
+              {
+                "$ref": "#/$defs/DeclListNode"
+              },
+              {
+                "$ref": "#/$defs/DeclTermsNode"
+              },
+              {
+                "$ref": "#/$defs/DeclTableNode"
+              },
+              {
+                "$ref": "#/$defs/DeclLayoutNode"
+              },
+              {
+                "$ref": "#/$defs/DeclGraphNode"
+              },
+              {
+                "$ref": "#/$defs/DeclChartNode"
+              }
+            ]
+          },
+          "title": "Children",
+          "type": "array"
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "title": "DeclGraphVertex",
       "type": "object"
     },
     "DeclHeadingNode": {
@@ -745,8 +1241,10 @@
             "discriminator": {
               "mapping": {
                 "admonition": "#/$defs/DeclAdmonitionNode",
+                "chart": "#/$defs/DeclChartNode",
                 "code": "#/$defs/DeclCodeNode",
                 "figure": "#/$defs/DeclFigureNode",
+                "graph": "#/$defs/DeclGraphNode",
                 "heading": "#/$defs/DeclHeadingNode",
                 "image": "#/$defs/DeclImageNode",
                 "layout": "#/$defs/DeclLayoutNode",
@@ -795,6 +1293,12 @@
               },
               {
                 "$ref": "#/$defs/DeclLayoutNode"
+              },
+              {
+                "$ref": "#/$defs/DeclGraphNode"
+              },
+              {
+                "$ref": "#/$defs/DeclChartNode"
               }
             ]
           },
@@ -938,8 +1442,10 @@
             "discriminator": {
               "mapping": {
                 "admonition": "#/$defs/DeclAdmonitionNode",
+                "chart": "#/$defs/DeclChartNode",
                 "code": "#/$defs/DeclCodeNode",
                 "figure": "#/$defs/DeclFigureNode",
+                "graph": "#/$defs/DeclGraphNode",
                 "heading": "#/$defs/DeclHeadingNode",
                 "image": "#/$defs/DeclImageNode",
                 "layout": "#/$defs/DeclLayoutNode",
@@ -988,6 +1494,12 @@
               },
               {
                 "$ref": "#/$defs/DeclLayoutNode"
+              },
+              {
+                "$ref": "#/$defs/DeclGraphNode"
+              },
+              {
+                "$ref": "#/$defs/DeclChartNode"
               }
             ]
           },
@@ -1210,8 +1722,10 @@
             "discriminator": {
               "mapping": {
                 "admonition": "#/$defs/DeclAdmonitionNode",
+                "chart": "#/$defs/DeclChartNode",
                 "code": "#/$defs/DeclCodeNode",
                 "figure": "#/$defs/DeclFigureNode",
+                "graph": "#/$defs/DeclGraphNode",
                 "heading": "#/$defs/DeclHeadingNode",
                 "image": "#/$defs/DeclImageNode",
                 "layout": "#/$defs/DeclLayoutNode",
@@ -1260,6 +1774,12 @@
               },
               {
                 "$ref": "#/$defs/DeclLayoutNode"
+              },
+              {
+                "$ref": "#/$defs/DeclGraphNode"
+              },
+              {
+                "$ref": "#/$defs/DeclChartNode"
               }
             ]
           },
@@ -1344,8 +1864,10 @@
             "discriminator": {
               "mapping": {
                 "admonition": "#/$defs/DeclAdmonitionNode",
+                "chart": "#/$defs/DeclChartNode",
                 "code": "#/$defs/DeclCodeNode",
                 "figure": "#/$defs/DeclFigureNode",
+                "graph": "#/$defs/DeclGraphNode",
                 "heading": "#/$defs/DeclHeadingNode",
                 "image": "#/$defs/DeclImageNode",
                 "layout": "#/$defs/DeclLayoutNode",
@@ -1394,6 +1916,12 @@
               },
               {
                 "$ref": "#/$defs/DeclLayoutNode"
+              },
+              {
+                "$ref": "#/$defs/DeclGraphNode"
+              },
+              {
+                "$ref": "#/$defs/DeclChartNode"
               }
             ]
           },
@@ -1864,8 +2392,10 @@
         "discriminator": {
           "mapping": {
             "admonition": "#/$defs/DeclAdmonitionNode",
+            "chart": "#/$defs/DeclChartNode",
             "code": "#/$defs/DeclCodeNode",
             "figure": "#/$defs/DeclFigureNode",
+            "graph": "#/$defs/DeclGraphNode",
             "heading": "#/$defs/DeclHeadingNode",
             "image": "#/$defs/DeclImageNode",
             "layout": "#/$defs/DeclLayoutNode",
@@ -1914,6 +2444,12 @@
           },
           {
             "$ref": "#/$defs/DeclLayoutNode"
+          },
+          {
+            "$ref": "#/$defs/DeclGraphNode"
+          },
+          {
+            "$ref": "#/$defs/DeclChartNode"
           }
         ]
       },
@@ -1941,7 +2477,5 @@
     "nodes"
   ],
   "title": "CND declaration",
-  "type": "object",
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://cnd.dev/schema/cnd-declaration.schema.json"
+  "type": "object"
 }

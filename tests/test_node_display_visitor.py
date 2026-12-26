@@ -63,7 +63,7 @@ class TestNodeDisplayVisitor:
 
         text = output.getvalue()
         assert "Test Document" in text
-        assert "v0.5.0" in text
+        assert "v0.6.0" in text
         assert "sha256:abc123def45678" in text
 
     def test_tree_mode_shows_hierarchy(
@@ -372,7 +372,7 @@ class TestFormatZeroFiveElements:
 
     def test_a_hyperlink_shows_its_href(self) -> None:
         cnd = Cnd(
-            cnd_version="0.5.0",
+            cnd_version="0.6.0",
             built_at=datetime(2026, 10, 14, tzinfo=timezone.utc),
             doc=DocMetadata(title="T"),
             nodes=[
@@ -404,7 +404,7 @@ class TestMarkupIsNeverInterpreted:
     def test_cnd_text_is_shown_literally(self) -> None:
         for hostile in self.HOSTILE:
             cnd = Cnd(
-                cnd_version="0.5.0",
+                cnd_version="0.6.0",
                 built_at=datetime(2026, 10, 14, tzinfo=timezone.utc),
                 doc=DocMetadata(
                     title=hostile,

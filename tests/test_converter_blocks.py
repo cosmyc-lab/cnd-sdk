@@ -29,7 +29,7 @@ from cnd.core.text import FootnoteRef, LinkRef, Mark, NodeRef
 def _cnd(nodes, **kwargs) -> Cnd:
     doc = kwargs.pop("doc", DocMetadata(title="T"))
     return Cnd(
-        cnd_version="0.5.0",
+        cnd_version="0.6.0",
         built_at=datetime(2026, 10, 13, tzinfo=timezone.utc),
         doc=doc,
         nodes=nodes,

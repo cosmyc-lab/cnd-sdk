@@ -12,7 +12,7 @@ keywords:
   - "figures"
 description: "Manifest de référence exerçant chaque type de nœud et chaque variante du format CND 0.2.0 : familles de liens, pools, figures imbriquées, tables fusionnées."
 lang: "fr"
-cnd_version: "0.5.0"
+cnd_version: "0.6.0"
 built_at: "2026-07-15T08:30:00+00:00"
 ---
 

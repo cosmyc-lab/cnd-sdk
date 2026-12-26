@@ -67,7 +67,7 @@ class TestValidate:
         self, capsys, tmp_path: Path,
     ) -> None:
         path = tmp_path / "bad.cnd"
-        path.write_text('{"cnd_version": "0.5.0"}')
+        path.write_text('{"cnd_version": "0.6.0"}')
 
         code, _, err = _run(capsys, "validate", path)
 
@@ -105,7 +105,7 @@ class TestVersionRefusal:
 
         assert code == 1
         assert "cnd-version-unsupported" in err
-        assert "0.4.0" in err and "0.5.0" in err
+        assert "0.4.0" in err and "0.6.0" in err
         assert "schema error" not in err
 
     @pytest.mark.parametrize("version", ["0.4.0", "9.9.9"])
@@ -242,7 +242,7 @@ class TestBuild:
 
         assert code == 0
         built = json.loads(out)
-        assert built["cnd_version"] == "0.5.0"
+        assert built["cnd_version"] == "0.6.0"
         assert built["nodes"][0]["type"] == "heading"
         # Engine off by default: nothing numbered, so nothing written.
         assert "numbering" not in built["nodes"][0]
@@ -270,7 +270,7 @@ class TestBuild:
 
         assert code == 0
         assert out == ""
-        assert json.loads(target.read_text())["cnd_version"] == "0.5.0"
+        assert json.loads(target.read_text())["cnd_version"] == "0.6.0"
 
     def test_unbuildable_declaration_exits_nonzero_with_rules(
         self, capsys, tmp_path: Path,

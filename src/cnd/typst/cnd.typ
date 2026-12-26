@@ -114,3 +114,79 @@
     d
   })
 }
+
+// Says what a drawing ties together, beside the drawing: `body` is shown as
+// it is, and the graph sits in the cnd.metadata state under the dedicated
+// key `graph`, which an emitter writes as a `graph` node (spec §6.13). Same
+// pattern as `table`. (docs/proposals/0014.)
+//
+//   #cnd.graph(
+//     vertices: (order: [Order], paid: (text: [Paid?], kind: "decision")),
+//     edges: (("order", "paid"), ("paid", "ship", [yes])),
+//     the-drawing,
+//   )
+//
+// A vertex is its text, or a dictionary with any of `text`, `kind` and
+// `parent`. An edge is `(source, target)`, `(source, target, text)`, or a
+// dictionary with the fields of the CND's `Edge`. A vertex that only an edge
+// names is added under its key. The state always holds the dictionary form,
+// so an emitter reads one shape.
+#let graph(body, kind: none, ordered: false, vertices: (:), edges: ()) = {
+  let edges = edges.map(edge => if type(edge) == dictionary { edge } else {
+    let (source, target, ..text) = edge
+    (source: source, target: target)
+    if text.len() > 0 { (text: text.first()) }
+  })
+  let named = vertices
+  for edge in edges {
+    for key in (edge.source, edge.target) {
+      if key not in named { named.insert(key, key) }
+    }
+  }
+  let vertices = named
+    .pairs()
+    .map(((key, vertex)) => (
+      (key: key) + if type(vertex) == dictionary { vertex } else { (text: vertex) }
+    ))
+  metadata.update(it => (
+    it + (graph: (kind: kind, ordered: ordered, vertices: vertices, edges: edges))
+  ))
+  body
+  metadata.update(it => {
+    let d = it
+    let _ = d.remove("graph", default: none)
+    d
+  })
+}
+
+// Says the values a drawing plots, beside the drawing, under the key
+// `chart`: an emitter writes a `chart` node (spec §6.14).
+//
+//   #cnd.chart(
+//     axes: ([Hours], (text: [Bacteria], unit: "million")),
+//     series: (([With glucose], ((0, 1), (2, 2), (4, 5))),),
+//     the-plot,
+//   )
+//
+// An axis is its text, or a dictionary with any of `text`, `unit` and
+// `scale`. A series is `(text, points)`, or a dictionary with `text`, `kind`
+// and `points`. `title` is for a chart that has one of its own, beside the
+// caption of its figure.
+#let chart(body, title: none, axes: (), series: ()) = {
+  let axes = axes
+    .enumerate()
+    .map(((index, axis)) => (
+      (key: str(index)) + if type(axis) == dictionary { axis } else { (text: axis) }
+    ))
+  let series = series.map(one => if type(one) == dictionary { one } else {
+    let (text, points) = one
+    (text: text, points: points)
+  })
+  metadata.update(it => it + (chart: (title: title, axes: axes, series: series)))
+  body
+  metadata.update(it => {
+    let d = it
+    let _ = d.remove("chart", default: none)
+    d
+  })
+}

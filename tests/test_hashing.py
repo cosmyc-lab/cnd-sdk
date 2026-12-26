@@ -42,7 +42,7 @@ VECTORS = FIXTURES / "hashes.json"
 
 def _cnd(nodes, **kwargs) -> Cnd:
     return Cnd(
-        cnd_version="0.5.0",
+        cnd_version="0.6.0",
         built_at=datetime(2026, 7, 22),
         doc=DocMetadata(title="T"),
         nodes=nodes,

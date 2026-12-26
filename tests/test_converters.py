@@ -105,7 +105,7 @@ def test_markdown_front_matter_carries_doc_metadata() -> None:
     assert '  - "Équipe CND"' in head
     assert "date: 2026-07-15" in head
     assert 'lang: "fr"' in head
-    assert 'cnd_version: "0.5.0"' in head
+    assert 'cnd_version: "0.6.0"' in head
 
 
 def test_figure_children_render_once() -> None:
@@ -420,7 +420,7 @@ def test_conversion_result_str_is_the_document() -> None:
 def _tiny_cnd(*, nodes, bibliography=(), footnotes=()) -> Cnd:
     return Cnd(
         id=UUID("00000000-0000-4000-f000-000000000000"),
-        cnd_version="0.5.0",
+        cnd_version="0.6.0",
         built_at=datetime(2026, 7, 23, tzinfo=timezone.utc),
         doc=DocMetadata(title="Ad-hoc"),
         nodes=list(nodes),

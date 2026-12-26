@@ -35,7 +35,7 @@ def _para(value: str = "p", **kw) -> ParagraphNode:
 
 
 def test_the_format_version_is_0_5_0() -> None:
-    assert CND_VERSION == "0.5.0"
+    assert CND_VERSION == "0.6.0"
 
 
 def test_a_paragraph_text_must_be_rich_text() -> None:

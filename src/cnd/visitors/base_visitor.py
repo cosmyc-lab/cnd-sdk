@@ -1,9 +1,11 @@
 from cnd.core.cnd import Cnd
 from cnd.core.nodes import (
     AdmonitionNode,
+    ChartNode,
     CndNode,
     CodeNode,
     FigureNode,
+    GraphNode,
     HeadingNode,
     ImageNode,
     LayoutNode,
@@ -110,6 +112,10 @@ class BaseVisitor:
             self.visit_admonition(node, ctx)
         elif isinstance(node, LayoutNode):
             self.visit_layout(node, ctx)
+        elif isinstance(node, GraphNode):
+            self.visit_graph(node, ctx)
+        elif isinstance(node, ChartNode):
+            self.visit_chart(node, ctx)
         else:
             self.visit_unknown(node, ctx)
 
@@ -147,6 +153,12 @@ class BaseVisitor:
         pass
 
     def visit_layout(self, node: LayoutNode, ctx: NodeTraverseContext) -> None:
+        pass
+
+    def visit_graph(self, node: GraphNode, ctx: NodeTraverseContext) -> None:
+        pass
+
+    def visit_chart(self, node: ChartNode, ctx: NodeTraverseContext) -> None:
         pass
 
     def visit_unknown(self, node: CndNode, ctx: NodeTraverseContext) -> None:
