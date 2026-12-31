@@ -14,13 +14,14 @@ from cnd.core.nodes import (
     ImageNode,
     LayoutNode,
     ListNode,
+    MathNode,
     QuoteNode,
     TableNode,
     TermItem,
     TermsNode,
 )
 from cnd.core.render import MarkdownRenderer
-from cnd.core.text import Mark, Numbering
+from cnd.core.text import Mark, Numbering, RawSource
 
 R = MarkdownRenderer()
 
@@ -170,6 +171,29 @@ class TestTablesAndLayouts:
         node = self._table(cell(0, 0, "A", is_header=True), cell(0, 1), cell(1, 0, "x"))
         out = MarkdownRenderer(tables="inline").render(node)
         assert out.startswith("| A |  |")
+
+    def test_a_formula_alone_in_a_cell_keeps_the_gfm_table(self) -> None:
+        def formula(latex: str, number: str | None = None) -> MathNode:
+            return MathNode(
+                type="math",
+                text="|x|",
+                raw=RawSource(format="typst", value="abs(x)", latex=latex),
+                numbering=Numbering(value=number) if number else None,
+                **_id(),
+            )
+
+        node = self._table(
+            cell(0, 0, "Name", is_header=True),
+            cell(0, 1, "Cost", is_header=True),
+            cell(1, 0, children=[formula("|x|", "1")]),
+            cell(1, 1, children=[formula("x^2")]),
+        )
+        out = MarkdownRenderer(tables="inline").render(node)
+        assert out == "| Name | Cost |\n| --- | --- |\n| $\\|x\\|$ (1) | $x^2$ |"
+
+        # A formula on several lines needs a block of its own.
+        node = self._table(cell(0, 0, children=[formula("a\nb")]))
+        assert MarkdownRenderer(tables="inline").render(node).startswith("<table>")
 
     def test_block_cells_make_an_html_table_without_blank_lines(self) -> None:
         node = self._table(
@@ -424,8 +448,6 @@ class TestPrefixBeforeABlock:
 class TestMathBlock:
     @staticmethod
     def _math(text: str = "E = mc^2", **kwargs):
-        from cnd.core.nodes import MathNode
-
         return MathNode(type="math", text=text, **kwargs, **_id())
 
     def test_math_is_a_math_fence(self) -> None:

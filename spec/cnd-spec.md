@@ -1024,8 +1024,8 @@ renders what it supports and leaves the text of anything else unchanged.
   unchecked item renders as `- [x]` or `- [ ]`. A `code.title` renders as
   a line directly before the fence. A `figure.description` renders as a
   paragraph after the caption. A `table` renders as a GFM table when
-  every cell holds inline-renderable content (one paragraph, or an
-  image), otherwise as an HTML table, or as linearized rows under the
+  every cell holds inline-renderable content (one paragraph, an
+  image, or a formula, written as inline math), otherwise as an HTML table, or as linearized rows under the
   text-only option. A `layout` is flattened: cell contents in reading
   order, row by row. A `graph` renders as one list item per edge
   (`Paid? → Ship (yes)`), numbered when `ordered`, then what the edges do

@@ -126,11 +126,22 @@ def cell_plain_text(cell: Cell) -> str:
 
 
 def is_inline_cell(cell: Cell) -> bool:
-    """Whether a cell fits in a GFM table cell: empty, one paragraph, or
-    one image (docs/proposals/0013, "Rendering")."""
-    return len(cell.children) == 0 or (
-        len(cell.children) == 1 and isinstance(cell.children[0], (ParagraphNode, ImageNode))
-    )
+    """Whether a cell fits in a GFM table cell: empty, one paragraph, one
+    image (docs/proposals/0013, "Rendering"), or one formula written on one
+    line."""
+    if len(cell.children) != 1:
+        return not cell.children
+    child = cell.children[0]
+    if isinstance(child, MathNode):
+        return "\n" not in formula_source(child)
+    return isinstance(child, (ParagraphNode, ImageNode))
+
+
+def formula_source(node: MathNode) -> str:
+    """What a formula is written as: its LaTeX when it has one, else its
+    ``text``."""
+    latex = node.raw.as_latex() if node.raw is not None else None
+    return (node.text if latex is None else latex).strip()
 
 
 def header_row_text(node: TableNode) -> str | None:

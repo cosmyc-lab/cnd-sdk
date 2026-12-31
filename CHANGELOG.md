@@ -24,6 +24,9 @@ the same field.
 - The Markdown and HTML conversions write a formula's LaTeX when its `raw`
   has one: `$…$` for inline math, a `math` fence for a block. A formula in
   another language used to be its linear text.
+- A table with a formula alone in a cell stays a Markdown table, the formula
+  written as inline math. It used to be an HTML table, where no reader draws
+  the formula.
 
 ## [0.12.0] - 2026-12-26
 
