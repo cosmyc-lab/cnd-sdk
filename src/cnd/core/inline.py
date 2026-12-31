@@ -348,14 +348,13 @@ def _tree(value: str, spans: list[_Span]) -> _Piece:
 def math_source(mark: Mark | None, covered: str) -> tuple[str, bool]:
     """The source to write for a ``math`` mark, and whether it is LaTeX.
 
-    Only a LaTeX source (``raw.format``, any case) is written as math; any
-    other source (Typst, MathML...) would be read wrongly as LaTeX, so the
+    Only LaTeX (``RawSource.as_latex``) is written as math; any other
+    source (Typst, MathML...) would be read wrongly as LaTeX, so the
     readable linear text the mark covers is written instead.
     """
     raw = mark.raw if mark is not None else None
-    if raw is not None and raw.format.lower() == "latex":
-        return raw.value, True
-    return covered, False
+    latex = raw.as_latex() if raw is not None else None
+    return (covered, False) if latex is None else (latex, True)
 
 
 def _inline_dollars(source: str) -> str:

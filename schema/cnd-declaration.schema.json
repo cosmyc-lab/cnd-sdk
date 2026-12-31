@@ -2248,7 +2248,7 @@
     },
     "RawSource": {
       "additionalProperties": false,
-      "description": "The producer's verbatim source for a node, with its language.\n\nA bare string dropped the one thing a consumer needs to decide whether\nto attempt a parse: which language the content is in. ``format`` is an\nopen string (``\"typst\"``, ``\"latex\"``, ``\"mathml\"``\u2026), never a closed\nenum \u2014 a new producer must not require a spec revision.",
+      "description": "The producer's verbatim source for a node, with its language.\n\nA bare string dropped the one thing a consumer needs to decide whether\nto attempt a parse: which language the content is in. ``format`` is an\nopen string (``\"typst\"``, ``\"latex\"``, ``\"mathml\"``\u2026), never a closed\nenum \u2014 a new producer must not require a spec revision.\n\n``latex`` is the same formula in LaTeX, on ``math`` only and when\n``value`` is in another language: what most readers of mathematics\ntypeset (docs/proposals/0015).",
       "properties": {
         "format": {
           "title": "Format",
@@ -2257,6 +2257,18 @@
         "value": {
           "title": "Value",
           "type": "string"
+        },
+        "latex": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latex"
         }
       },
       "required": [

@@ -264,10 +264,10 @@ class HtmlNodeRenderer(NodeRenderer):
 
     def render_math(self, node: MathNode) -> str:
         number = _numbering(node)
-        # Only a LaTeX source is shown as the source; any other is the
-        # producer's own syntax, so the readable text is shown instead.
-        raw = node.raw
-        source = raw.value if raw is not None and raw.format.lower() == "latex" else node.text
+        # Only LaTeX is shown as the source; any other is the producer's own
+        # syntax, so the readable text is shown instead.
+        latex = node.raw.as_latex() if node.raw is not None else None
+        source = node.text if latex is None else latex
         inner = f'<code class="cnd-math">{escape(source)}</code>'
         if number:
             inner += f'<span class="cnd-number">{escape(number)}</span>'

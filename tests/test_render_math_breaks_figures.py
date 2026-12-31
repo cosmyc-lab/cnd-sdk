@@ -51,6 +51,14 @@ class TestInlineMathSource:
         text = _math_text("x²", RawSource(format="typst", value="x^2 + sum_(i=1)^n i"))
         assert render_inline(text, "markdown") == "x²"
 
+    def test_the_latex_beside_another_source_is_written(self) -> None:
+        raw = RawSource(format="typst", value="v = d/t", latex="v = \\frac{d}{t}")
+        assert render_inline(_math_text("v = d/t", raw), "markdown") == "$v = \\frac{d}{t}$"
+        assert render_inline(_math_text("v = d/t", raw), "plain") == "v = d/t"
+        node = MathNode(type="math", text="v = d/t", raw=raw, **_id())
+        assert MarkdownRenderer().render(node) == "```math\nv = \\frac{d}{t}\n```"
+        assert "\\frac{d}{t}" in HTML.render(node)
+
     def test_without_raw_the_linear_value_is_written(self) -> None:
         assert render_inline(_math_text("a+b", None), "markdown") == "a+b"
 

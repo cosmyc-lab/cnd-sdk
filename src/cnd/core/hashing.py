@@ -26,6 +26,8 @@ from the same producer over the same source.
    ``source`` and ``cnd_version``.
 4. *How a structure became known is excluded:* the ``origin`` of a
    ``graph`` or a ``chart`` (docs/proposals/0014).
+5. *The ``latex`` of a ``raw`` is excluded:* it spells the formula of its
+   ``value`` a second time (docs/proposals/0015).
 
 **Canonicalisation.** RFC 8785 (JCS) over the hashable subset, with
 strings normalised to Unicode NFC first. Both are external references
@@ -56,6 +58,17 @@ _EXCLUDED_NODE_FIELDS = frozenset({"id", "location", "numbering"})
 _PROVENANCE_FIELDS = frozenset({"origin"})
 # Container entries whose `children` hold nested nodes (principle 2).
 _CONTAINER_ENTRY_FIELDS = ("items", "cells", "vertices")
+
+
+def _without_latex(value: Any) -> Any:
+    """``value`` without the ``latex`` of any ``RawSource`` it holds: a second
+    spelling of the formula its ``value`` already is."""
+    if isinstance(value, list):
+        return [_without_latex(item) for item in value]
+    if isinstance(value, dict):
+        is_source = "format" in value and "value" in value
+        return {k: _without_latex(v) for k, v in value.items() if not (is_source and k == "latex")}
+    return value
 
 
 def node_hash(node: CndNode) -> str:
@@ -115,7 +128,7 @@ def pool_entry_hash(entry: BibEntry | Footnote) -> str:
 
 
 def _digest(payload: Any) -> str:
-    canonical = rfc8785.dumps(_normalise(payload))
+    canonical = rfc8785.dumps(_normalise(_without_latex(payload)))
     return f"{ALGORITHM}:{hashlib.sha256(canonical).hexdigest()}"
 
 

@@ -168,7 +168,7 @@ class TestPagination:
             ],
         )
         cnd = Cnd(
-            cnd_version="0.6.0",
+            cnd_version="0.7.0",
             built_at=datetime(2026, 10, 13),
             doc=DocMetadata(title="T"),
             nodes=[],
