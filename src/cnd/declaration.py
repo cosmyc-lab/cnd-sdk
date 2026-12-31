@@ -68,10 +68,11 @@ from cnd.core.text import (
     RichText,
 )
 
-DECLARATION_VERSION = "0.3.0"
+DECLARATION_VERSION = "0.4.0"
 """The version of the declaration schema (ADR 0019 §3).
 
-Versioned independently of ``cnd_version``. ``0.3.0`` adds the ``graph``
+Versioned independently of ``cnd_version``. ``0.4.0`` adds the ``latex``
+of a formula (docs/proposals/0015), ``0.3.0`` the ``graph``
 and ``chart`` nodes (docs/proposals/0014). ``0.2.0`` was the first
 breaking change: texts became rich text, node-level link families moved
 into them, ``number`` and ``counter_label`` became ``numbering.name``, and

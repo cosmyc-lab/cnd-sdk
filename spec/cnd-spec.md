@@ -1,6 +1,6 @@
 # CND Specification
 
-Status: **draft v0.6** (`cnd_version: "0.6.0"`). This document is the
+Status: **draft v0.7** (`cnd_version: "0.7.0"`). This document is the
 reference specification for the CND (Context Native Document)
 format. The JSON Schema at
 [`schema/cnd.schema.json`](schema/cnd.schema.json) is
@@ -51,7 +51,7 @@ Top-level JSON structure (see `Cnd` in `src/cnd/core/cnd.py`):
 | Field | Type | Description |
 |---|---|---|
 | `id` | UUID | CND identifier, generated if absent. |
-| `cnd_version` | string | Version of the CND format the CND conforms to (`"0.6.0"` for this revision). |
+| `cnd_version` | string | Version of the CND format the CND conforms to (`"0.7.0"` for this revision). |
 | `built_at` | datetime | When the CND was built. |
 | `source` | [`SourceInfo`](#21-source) \| null | The input artifact this CND was built from. |
 | `doc` | [`DocMetadata`](#3-document-metadata) | Metadata of the **work**. |
@@ -275,12 +275,13 @@ The known kinds:
 | `sub` | subscript |
 | `underline` | underline |
 | `highlight` | highlighted text |
-| `math` | inline math: `value` holds a readable linear form of the formula, `raw` its source |
+| `math` | inline math: `value` holds a readable linear form of the formula, `raw` its source and its LaTeX |
 
 ```json
 { "value": "The speed v = d/t is constant",
   "marks": [ { "start": 10, "end": 17, "kind": "math",
-               "raw": { "format": "typst", "value": "v = d/t" } } ] }
+               "raw": { "format": "typst", "value": "v = d/t",
+                        "latex": "v = \\frac{d}{t}" } } ] }
 ```
 
 **Fallback for an unknown kind: the covered text is rendered
@@ -573,6 +574,14 @@ The producer's verbatim source for the node, as a `RawSource` object:
 consumer needs in order to decide whether to attempt a parse: which
 language the content is in. On a figure, `raw` is the escape hatch for
 content the model cannot express (§6.7).
+
+**`latex`**, a field of `RawSource`, string or null: the same formula in
+LaTeX, without its delimiters. It is for a formula, in a `math` node or a
+`math` mark, whose `value` is in another language; a consumer that
+typesets mathematics most often reads LaTeX, and cannot be asked to parse
+every source language. A producer that has no LaTeX leaves it out. When
+`format` is `"latex"`, `value` is the formula and `latex` stays null. It
+repeats what `value` says, so no hash covers it (§10).
 
 ### 6.0 Open vocabularies
 
@@ -998,7 +1007,7 @@ renders what it supports and leaves the text of anything else unchanged.
 
 - **Markdown.** `strong`, `emph`, `code` and `strike` render as `**…**`,
   `*…*`, `` `…` `` and `~~…~~`; `math` as `$…$` when its `raw`
-  source is LaTeX, and as its readable linear text otherwise. The four marks without
+  holds LaTeX, and as its readable linear text otherwise. The four marks without
   CommonMark or GFM syntax — `sup`, `sub`, `underline`, `highlight` —
   render as inline HTML (`<sup>`, `<sub>`, `<u>`, `<mark>`) by default.
   A text-only option writes no HTML: `sup` becomes `^x` over one
@@ -1025,7 +1034,7 @@ renders what it supports and leaves the text of anything else unchanged.
   place on its category or first axis, or as one list item per series
   where a table would lose a point; `≈` marks the values of a `"measured"`
   one, and its `title` is a line before it (docs/proposals/0014). A `math` block renders as a fenced block with the
-  info string `math`, holding its source when that source is LaTeX and
+  info string `math`, holding its LaTeX when it has one and
   its `text` otherwise. `doc.status`, `doc.version` and `doc.extra`
   render wherever the other document metadata does. A `links` edge with
   a `text_span` makes the text it spans a link, `[text](href)`, under
@@ -1204,7 +1213,7 @@ reports.
 
 | Invariant | Rule | Where |
 |---|---|---|
-| `cnd_version` is the version the validator implements (`"0.6.0"` for this revision) | `cnd-version-unsupported` | §11 |
+| `cnd_version` is the version the validator implements (`"0.7.0"` for this revision) | `cnd-version-unsupported` | §11 |
 | Global id uniqueness: body nodes, footnote content nodes, bibliography and footnote entries | `id-not-unique` | §2 |
 | Global label uniqueness, footnote content nodes included | `label-not-unique` | §2 |
 | Every label-keyed edge resolves (`links` is out of scope) | `link-unresolved` | §5 |
@@ -1282,7 +1291,8 @@ therefore hash the same, and a future version that adds an optional
 field does not move an existing hash.
 
 **Node hash.** Over a node's own fields, **excluding** `id`, `location`,
-`numbering`, the `origin` of a `graph` or a `chart`, and every nested
+`numbering`, the `origin` of a `graph` or a `chart`, the `latex` of a
+`raw` (§6), and every nested
 node. `id`, `location` and `numbering` are
 resolved presentation state — computed for display, and changing without
 the authored content changing. The excluded `numbering` is the case
@@ -1345,7 +1355,7 @@ that. Pairing nodes across builds is reconciliation's problem
 ## 11. Versioning
 
 CNDs declare the format version they conform to via `cnd_version`;
-this revision of the specification is `"0.6.0"`. Every change to the node
+this revision of the specification is `"0.7.0"`. Every change to the node
 schema is a PR against this repository (`cnd-sdk`), tagged as a new
 release; consumers pin to a tag.
 
@@ -1355,6 +1365,10 @@ anything — field names, node shapes, hashes — and design choices are
 made on merit, not on how much they preserve. Pinning a release tag is
 what keeps a consumer safe in the meantime. No upgrader is promised
 between pre-1.0 versions.
+
+**0.7.0** adds `latex` to `RawSource` (§6, docs/proposals/0015). Nothing
+else moves: a `"0.6.0"` CND restamped `"0.7.0"` is valid and keeps every
+hash.
 
 **0.6.0** adds the `graph` and `chart` nodes (§6.13, §6.14,
 docs/proposals/0014). Nothing else moves: a `"0.5.0"` CND restamped
@@ -1409,7 +1423,7 @@ non-normative until it has proven itself; any promotion is a separate ADR.
 Its schema is `schema/cnd-declaration.schema.json`, generated from the
 same models as the CND schema (docs/adr/0004), and it carries its own
 `declaration_version`, versioned independently of `cnd_version`. The
-reference builder accepts declaration version `"0.3.0"` only: an older
+reference builder accepts declaration version `"0.4.0"` only: an older
 declaration, such as a `"0.1.0"` one, is refused with a version error that
 names the version found and the one supported, before its shape is
 checked.

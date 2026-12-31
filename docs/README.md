@@ -61,3 +61,4 @@ conventions.
 | [0012](proposals/0012-placeholder-context.md) | Figure placeholders carry every piece of context the node holds | implemented |
 | [0013](proposals/0013-cnd-0.5.0-rich-text-and-block-containers.md) | CND 0.5.0 — rich text, block containers, and the elements a document actually uses | implemented |
 | [0014](proposals/0014-graph-and-chart-nodes.md) | Graph and chart nodes: what a diagram ties together and what a chart plots, as structure | implemented |
+| [0015](proposals/0015-latex-of-a-formula.md) | A formula carries its LaTeX beside its source | implemented |

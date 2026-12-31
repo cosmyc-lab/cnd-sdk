@@ -1,6 +1,6 @@
 {
   "id": "00000000-0000-4000-d000-000000000000",
-  "cnd_version": "0.6.0",
+  "cnd_version": "0.7.0",
   "built_at": "2026-10-13T00:00:00Z",
   "source": null,
   "doc": {
@@ -70,7 +70,8 @@
                 "kind": "math",
                 "raw": {
                   "format": "typst",
-                  "value": "E = m c^2"
+                  "value": "E = m c^2",
+                  "latex": "E = m c^2"
                 }
               }
             ],
@@ -568,7 +569,8 @@
           "text": "a^2 + b^2 = c^2",
           "raw": {
             "format": "typst",
-            "value": "a^2 + b^2 = c^2"
+            "value": "a^2 + b^2 = c^2",
+            "latex": "a^2 + b^2 = c^2"
           },
           "numbering": {
             "value": "(1)",

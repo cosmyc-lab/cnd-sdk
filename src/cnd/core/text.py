@@ -29,10 +29,20 @@ class RawSource(ClosedModel):
     to attempt a parse: which language the content is in. ``format`` is an
     open string (``"typst"``, ``"latex"``, ``"mathml"``…), never a closed
     enum — a new producer must not require a spec revision.
+
+    ``latex`` is the same formula in LaTeX, on ``math`` only and when
+    ``value`` is in another language: what most readers of mathematics
+    typeset (docs/proposals/0015).
     """
 
     format: str
     value: str
+    latex: str | None = None
+
+    def as_latex(self) -> str | None:
+        """The formula in LaTeX, however it is held; ``None`` when it is
+        not."""
+        return self.value if self.format.lower() == "latex" else self.latex
 
 
 class NodeRef(ClosedModel):

@@ -23,9 +23,11 @@ from cnd import (
     LayoutNode,
     ListItem,
     ListNode,
+    Mark,
     NodeLocation,
     Numbering,
     ParagraphNode,
+    RawSource,
     SourceInfo,
     TableNode,
     TermItem,
@@ -42,7 +44,7 @@ VECTORS = FIXTURES / "hashes.json"
 
 def _cnd(nodes, **kwargs) -> Cnd:
     return Cnd(
-        cnd_version="0.6.0",
+        cnd_version="0.7.0",
         built_at=datetime(2026, 7, 22),
         doc=DocMetadata(title="T"),
         nodes=nodes,
@@ -52,6 +54,15 @@ def _cnd(nodes, **kwargs) -> Cnd:
 
 def _para(text: str = "p", **kwargs) -> ParagraphNode:
     return ParagraphNode(id=uuid4(), type="paragraph", text=rt(text), **kwargs)
+
+
+def test_the_latex_of_a_formula_is_not_hashed() -> None:
+    def para(latex: str | None) -> ParagraphNode:
+        raw = RawSource(format="typst", value="d/t", latex=latex)
+        text = rt("d/t", marks=[Mark(start=0, end=3, kind="math", raw=raw)])
+        return ParagraphNode(id=uuid4(), type="paragraph", text=text)
+
+    assert node_hash(para("\\frac{d}{t}")) == node_hash(para(None))
 
 
 def _heading(text: str = "H", children=(), **kwargs) -> HeadingNode:

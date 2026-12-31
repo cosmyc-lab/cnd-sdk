@@ -9,6 +9,22 @@ the minor version, fixes bump the patch version).
 
 ## [Unreleased]
 
+The CND format moves to **0.7.0**: a formula's `raw` can hold its LaTeX
+beside its source (docs/proposals/0015, spec §6). A 0.6.0 CND restamped
+0.7.0 is valid and keeps its hashes. The declaration moves to **0.4.0**, with
+the same field.
+
+### Added
+
+- `RawSource.latex`, and `RawSource.as_latex()`, which gives a formula's
+  LaTeX however it is held.
+
+### Changed
+
+- The Markdown and HTML conversions write a formula's LaTeX when its `raw`
+  has one: `$…$` for inline math, a `math` fence for a block. A formula in
+  another language used to be its linear text.
+
 ## [0.12.0] - 2026-12-26
 
 The CND format moves to **0.6.0**: it gains a `graph` and a `chart` node
