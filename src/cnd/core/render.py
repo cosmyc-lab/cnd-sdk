@@ -92,6 +92,7 @@ from cnd.core.text import (
     FootnoteRef,
     LinkRef,
     NodeRef,
+    Mark,
     RichText,
 )
 from cnd.core.urls import allowed_link_schemes, is_safe_image_source, is_safe_url
@@ -192,6 +193,11 @@ def expand_headings(nodes: list[CndNode]) -> list[CndNode]:
         if isinstance(node, HeadingNode):
             out.extend(expand_headings(node.children))
     return out
+
+
+def _in_parentheses(value: str) -> str:
+    """The number of a formula as it is printed beside it."""
+    return value if value.startswith("(") and value.endswith(")") else f"({value})"
 
 
 def _is_one_inline_block(nodes: list[CndNode]) -> bool:
@@ -763,9 +769,7 @@ class MarkdownRenderer(NodeRenderer):
         value = node.numbering.value if node.numbering is not None else ""
         if not value:
             return block
-        if not (value.startswith("(") and value.endswith(")")):
-            value = f"({value})"
-        return f"{block}\n{self._plain(value)}"
+        return f"{block}\n{self._plain(_in_parentheses(value))}"
 
     def render_image(self, node: ImageNode) -> str:
         """``![alt](path)`` when the path is a safe source
@@ -876,7 +880,16 @@ class MarkdownRenderer(NodeRenderer):
         return self._html_table(node)
 
     def _gfm_cell(self, cell: Cell) -> str:
-        return self.render(cell.children[0]) if cell.children else ""
+        if not cell.children:
+            return ""
+        child = cell.children[0]
+        if not isinstance(child, MathNode):
+            return self.render(child)
+        # A fence takes lines of its own, so the formula is inline math.
+        mark = Mark(start=0, end=len(child.text), kind="math", raw=child.raw)
+        formula = self.render_text(RichText(value=child.text, marks=[mark]))
+        value = child.numbering.value if child.numbering is not None else ""
+        return f"{formula} {self._plain(_in_parentheses(value))}" if value else formula
 
     def _html_table(self, node: TableNode) -> str:
         """A table whose cells hold blocks, as one HTML block.
